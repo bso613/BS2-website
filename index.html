@@ -148,6 +148,19 @@
   .band.about { padding: 96px 0; }
   #work h2, .stack h2 { margin: 0; }
   @media (max-width: 860px) { .band h2, .cta-band h2 { font-size: 34px; } .band { padding: 64px 0; } }
+
+  #book.mint-book { border: 0; border-radius: 0; margin-bottom: 0; padding: 88px 0 96px; gap: 0; }
+  #book.mint-book .mb-sub { color: #1d3b33; font-size: 19px; margin: 10px 0 36px; }
+  #book.mint-book h2 { font-size: 56px; }
+  .mint-book { --bandc: var(--accent); color: var(--on-accent); padding: 88px 0 96px; scroll-margin-top: 0; }
+  .mint-book h2 { font-size: 56px; letter-spacing: -0.02em; margin: 0; color: var(--on-accent); }
+  .mint-book .mb-sub { font-size: 19px; color: #1d3b33; margin: 10px 0 36px; }
+  .book-box { background: var(--bg); color: var(--text); border-radius: 18px; padding: 32px; display: flex; flex-direction: column; gap: 22px; box-shadow: 0 24px 60px rgba(12,15,20,.28); }
+  .book-box .ic-next { color: var(--accent); font-size: 14px; margin: 6px 0 -8px; }
+  .book-box .ic-next span { color: var(--faint); }
+  .book-box .alt { font-size: 15px; color: var(--muted); }
+  @media (max-width: 600px) { .book-box { padding: 16px; } .mint-book h2 { font-size: 40px; } }
+  /* nav: /work */
 </style>
 </head>
 <body>
@@ -158,6 +171,7 @@
     <div class="links mono">
       <a href="#services">/services</a>
       <a href="#funding">/funding</a>
+      <a href="work.html">/work</a>
       <a href="about.html">/about</a>
       <a href="portal.html" class="btn btn-outline">client_login()</a>
     </div>
@@ -204,11 +218,10 @@
     <p class="note mono">mockup copy · amounts to verify before publishing</p>
   </section>
 
-  <div class="band cta-band">
-    <div><h2>Let's talk.</h2><p>A free 30-minute call. English, French or Spanish.</p></div>
-  </div>
-
-  <section id="book" style="border:0;border-radius:0;padding:72px 0">
+  <section id="book" class="band mint-book">
+    <h2>Let's talk.</h2>
+    <p class="mb-sub">A free 30-minute call. English, French or Spanish.</p>
+    <div class="book-box">
     <a class="intake-card" href="intake.html">
       <span class="ic-text">
         <span class="mono ic-step">STEP 01 <span class="ic-chip">3 min</span></span>
@@ -228,6 +241,7 @@
     </script>
     <noscript><p class="alt"><a href="https://cal.com/ben-smith-bs2/30min">Book a 30-minute call on Cal.com</a></p></noscript>
     <p class="alt">Prefer email? <a href="mailto:ben@bs2.ca?subject=Book%20a%20call%20with%20BS2">ben@bs2.ca</a></p>
+    </div>
   </section>
 
   <footer class="mono">

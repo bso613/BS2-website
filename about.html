@@ -148,6 +148,19 @@
   .band.about { padding: 96px 0; }
   #work h2, .stack h2 { margin: 0; }
   @media (max-width: 860px) { .band h2, .cta-band h2 { font-size: 34px; } .band { padding: 64px 0; } }
+
+  .work-link { display: flex; align-items: center; gap: 32px; text-decoration: none; color: var(--text); padding: 64px 0; }
+  .work-link > span:first-child { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .wl-k { color: var(--accent); font-size: 13px; }
+  .work-link strong { font-size: 36px; letter-spacing: -0.02em; }
+  .wl-sub { color: var(--muted); }
+  .wl-thumbs { display: flex; }
+  .wl-thumbs img { width: 220px; height: 130px; object-fit: cover; object-position: left top; border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+  .wl-thumbs img + img { margin-left: -60px; transform: translateY(18px); }
+  .wl-go { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 24px; font-weight: 700; flex: none; transition: transform .15s; }
+  .work-link:hover .wl-go { transform: translateX(4px); }
+  .work-link:hover { color: var(--text); }
+  @media (max-width: 760px) { .wl-thumbs { display: none; } .work-link strong { font-size: 28px; } }
 </style>
 </head>
 <body>
@@ -158,6 +171,7 @@
     <div class="links mono">
       <a href="/#services">/services</a>
       <a href="/#funding">/funding</a>
+      <a href="work.html">/work</a>
       <a href="about.html">/about</a>
       <a href="portal.html" class="btn btn-outline">client_login()</a>
     </div>
@@ -168,21 +182,9 @@
     <p>I'm Ben Smith, an Ottawa-based data analyst with 5 years of building data systems and 20+ years in customer service, from restaurant floors to behind the bar. I listen first, then build custom tools that cut your admin so you can focus on your business.</p>
   </section>
 
-  <section id="work" class="band surface">
-    <h2>Selected work</h2>
-    <div class="cards">
-      <a class="card" href="https://plamocase.com" target="_blank" rel="noopener">
-        <img class="img" src="img/plamocase.jpg" alt="PlamoCase homepage: a community site for model kit builders">
-        <div class="body"><h3>PlamoCase</h3><p class="mono">next.js · supabase · cloudflare · email&nbsp;forwarding</p></div>
-      </a>
-      <div class="card">
-        <img class="img" src="img/nvs.jpg" alt="Nation Valley Services homepage: Elevate Every Entrance, commercial entrance matting">
-        <div class="body"><h3>Nation Valley Services</h3><p class="mono">javascript · cloudflare&nbsp;workers · github</p><p class="mono soon">launching soon</p></div>
-      </div>
-    </div>
-  </section>
 
-  <section id="stack" class="stack band deep">
+
+  <section id="stack" class="stack band surface">
     <h2>Tools I work with</h2>
     <div class="stack-rows">
       <div class="stack-row"><p class="label mono">build</p><ul class="chips mono"><li>javascript</li><li>next.js</li><li>python</li><li>flask</li><li>sql</li><li>apps script</li><li>github</li></ul></div>
@@ -195,6 +197,12 @@
       <div class="stack-row"><p class="label mono">side builds</p><ul class="chips mono"><li>workout tracker web app</li><li>questrade investment sheet</li></ul></div>
     </div>
   </section>
+  <a class="work-link band deep" href="work.html">
+    <span><span class="mono wl-k">selected work</span><strong>See what I've built</strong><span class="wl-sub">PlamoCase · Nation Valley Services</span></span>
+    <span class="wl-thumbs"><img src="img/plamocase.jpg" alt=""><img src="img/nvs.jpg" alt=""></span>
+    <span class="wl-go">→</span>
+  </a>
+
 
   <div class="band cta-band">
     <div><h2>Let's talk.</h2><p>A free 30-minute call. English, French or Spanish.</p></div>
