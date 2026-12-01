@@ -70,7 +70,8 @@
   .who { font-size: 13px; color: var(--faint); margin-top: 8px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .tile { background: var(--surface); padding: 28px; display: flex; flex-direction: column; gap: 10px; min-height: 180px; }
-  .tile .tag { font-size: 22px; color: var(--accent); }
+  .tiles .tile:last-child { grid-column: 1 / -1; }
+  .tile .tag { align-self: flex-start; font-size: 22px; color: var(--accent); }
   .tile p { color: var(--muted); line-height: 1.5; font-size: 15px; }
   .tile .slot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
   .tile .slot .line { font-size: 14px; color: var(--text); line-height: 1.5; }
