@@ -116,17 +116,49 @@
     .about p { font-size: 21px; }
     .stack-row { grid-template-columns: 1fr; gap: 10px; padding: 16px; }
   }
+
+  /* section contrast */
+  html, body { overflow-x: clip; }
+  :root { --band: #141a23; --deep: #080a0e; --paper: #f3f1ec; --ink: #10141a; --ink-muted: #4a5361; --blue: #8ab4ff; --violet: #c3a6ff; }
+  .band { position: relative; padding: 96px 0; box-shadow: 0 0 0 100vmax var(--bandc); clip-path: inset(0 -100vmax); background: var(--bandc); }
+  .band.surface { --bandc: var(--band); }
+  .band.deep { --bandc: var(--deep); }
+  .band.paper { --bandc: var(--paper); color: var(--ink); }
+  .band h2 { font-size: 44px; letter-spacing: -0.02em; margin: 0 0 36px; }
+  header#top { position: relative; }
+  header#top::before { content: ""; position: absolute; inset: 0 -100vmax; z-index: -1; background: radial-gradient(600px 380px at 75% 50%, rgba(126,224,195,.12), transparent 70%), linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px) 0 0/40px 40px, linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px) 0 0/40px 40px; }
+  .band .services { margin-bottom: 0; background: none; border: 0; gap: 20px; border-radius: 0; overflow: visible; }
+  .band .service { border: 1px solid var(--line); border-top: 3px solid var(--c, var(--accent)); border-radius: 14px; padding: 32px; }
+  .band .service:nth-child(2) { --c: var(--blue); } .band .service:nth-child(3) { --c: var(--violet); }
+  .band .service .tag { color: var(--c, var(--accent)); }
+  .fund-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+  .fund { background: #fff; border: 1px solid #e2ded5; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 10px; }
+  .fund .who { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .06em; }
+  .fund h3 { font-size: 22px; color: var(--ink); }
+  .fund p { color: var(--ink-muted); line-height: 1.5; }
+  .fund .amt { margin-top: auto; padding-top: 8px; font-family: 'JetBrains Mono', monospace; color: #0f8f6c; font-weight: 500; }
+  .paper .intro { color: var(--ink-muted); font-size: 19px; max-width: 640px; margin: -20px 0 36px; line-height: 1.5; }
+  .paper .note { margin-top: 24px; font-size: 14px; color: var(--ink-muted); }
+  .cta-band { --bandc: var(--accent); color: var(--on-accent); padding: 64px 0; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .cta-band h2 { font-size: 48px; margin: 0; letter-spacing: -0.02em; }
+  .cta-band p { font-size: 18px; margin-top: 8px; color: #1d3b33; }
+  .cta-band a { background: var(--on-accent); color: var(--accent); font-weight: 700; font-size: 18px; padding: 18px 28px; border-radius: 10px; text-decoration: none; }
+  .cta-band a:hover { color: var(--accent); filter: brightness(1.3); }
+  #work, .stack, .about { padding-bottom: 96px; }
+  .band.about { padding: 96px 0; }
+  #work h2, .stack h2 { margin: 0; }
+  @media (max-width: 860px) { .band h2, .cta-band h2 { font-size: 34px; } .band { padding: 64px 0; } }
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <nav>
-    <span class="logo" aria-label="BS2">BS<sup>2</sup></span>
+    <a class="logo" href="#top" aria-label="BS2 home">BS<sup>2</sup></a>
     <div class="links mono">
       <a href="#services">/services</a>
-      <a href="#work">/work</a>
-      <a href="#stack">/stack</a>
+      <a href="#funding">/funding</a>
+      <a href="about.html">/about</a>
       <a href="portal.html" class="btn btn-outline">client_login()</a>
     </div>
   </nav>
@@ -140,7 +172,9 @@
     </div>
   </header>
 
-  <section id="services" class="services">
+  <div class="band surface">
+  <h2>Three ways I take admin off your plate</h2>
+  <section id="services" class="services" style="margin:0">
     <div class="service">
       <p class="tag mono">web</p>
       <p>Websites that run your business, not just market it. Bookings, intake forms, payments, CRM and sales pipelines, all in one place.</p>
@@ -157,45 +191,24 @@
       <p class="tools mono">claude · copilot · ms power automate · ms power apps</p>
     </div>
   </section>
+  </div>
 
-  <section id="work">
-    <h2>Selected work</h2>
-    <div class="cards">
-      <a class="card" href="https://plamocase.com" target="_blank" rel="noopener">
-        <img class="img" src="img/plamocase.jpg" alt="PlamoCase homepage: a community site for model kit builders">
-        <div class="body"><h3>PlamoCase</h3><p class="mono">next.js · supabase · cloudflare · email&nbsp;forwarding</p></div>
-      </a>
-      <div class="card">
-        <img class="img" src="img/nvs.jpg" alt="Nation Valley Services homepage: Elevate Every Entrance, commercial entrance matting">
-        <div class="body"><h3>Nation Valley Services</h3><p class="mono">javascript · cloudflare&nbsp;workers · github</p><p class="mono soon">launching soon</p></div>
-      </div>
+  <section id="funding" class="band paper">
+    <h2>Your project might be funded.</h2>
+    <p class="intro">Canadian and Ontario programs help small businesses pay for websites, tech and growth. I'll help you find the one that fits and build what it pays for.</p>
+    <div class="fund-grid">
+      <div class="fund"><span class="who">Invest Ottawa</span><h3>Starter Company Plus</h3><p>Training, mentoring and a grant for new or growing Ottawa businesses.</p><span class="amt">up to $5,000 grant</span></div>
+      <div class="fund"><span class="who">Desjardins · via OCLF</span><h3>Créavenir</h3><p>Grant plus low-interest credit for entrepreneurs 18 to 39.</p><span class="amt">$3,000+ grant</span></div>
+      <div class="fund"><span class="who">Futurpreneur</span><h3>Startup financing</h3><p>Loans and a 2-year mentor for owners 18 to 39, side hustles included.</p><span class="amt">up to $75,000 loan</span></div>
     </div>
+    <p class="note mono">mockup copy · amounts to verify before publishing</p>
   </section>
 
-  <section id="stack" class="stack">
-    <h2>Tools I work with</h2>
-    <div class="stack-rows">
-      <div class="stack-row"><p class="label mono">build</p><ul class="chips mono"><li>javascript</li><li>next.js</li><li>python</li><li>flask</li><li>sql</li><li>apps script</li><li>github</li></ul></div>
-      <div class="stack-row"><p class="label mono">hosting</p><ul class="chips mono"><li>cloudflare workers</li><li>cloudflare r2</li><li>vercel</li><li>github pages</li></ul></div>
-      <div class="stack-row"><p class="label mono">domains</p><ul class="chips mono"><li>cloudflare dns</li><li>dns redirects</li><li>rebel</li></ul></div>
-      <div class="stack-row"><p class="label mono">data</p><ul class="chips mono"><li>supabase</li><li>postgresql</li><li>mongodb</li><li>google sheets</li><li>power bi</li><li>tableau</li><li>sharepoint</li></ul></div>
-      <div class="stack-row"><p class="label mono">apis</p><ul class="chips mono"><li>stripe</li><li>questrade</li></ul></div>
-      <div class="stack-row"><p class="label mono">email</p><ul class="chips mono"><li>google workspace</li><li>google cloud</li><li>resend</li><li>improvmx</li></ul></div>
-      <div class="stack-row"><p class="label mono">ai</p><ul class="chips mono"><li>claude</li><li>gemini</li><li>copilot</li><li>power automate</li><li>power apps</li></ul></div>
-      <div class="stack-row"><p class="label mono">side builds</p><ul class="chips mono"><li>workout tracker web app</li><li>questrade investment sheet</li></ul></div>
-    </div>
-  </section>
+  <div class="band cta-band">
+    <div><h2>Let's talk.</h2><p>A free 30-minute call. English, French or Spanish.</p></div>
+  </div>
 
-  <section class="about">
-    <img class="photo" src="img/ben.jpg" alt="Ben Smith">
-    <p>I'm Ben Smith, an Ottawa-based data analyst with 5 years of building data systems and 20+ years in customer service, from restaurant floors to behind the bar. I listen first, then build custom tools that cut your admin so you can focus on your business.</p>
-  </section>
-
-  <section id="book">
-    <div>
-      <h2>Let's talk.</h2>
-      <p>A free 30-minute call. English, French or Spanish.</p>
-    </div>
+  <section id="book" style="border:0;border-radius:0;padding:72px 0">
     <a class="intake-card" href="intake.html">
       <span class="ic-text">
         <span class="mono ic-step">STEP 01 <span class="ic-chip">3 min</span></span>
