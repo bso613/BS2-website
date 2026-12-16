@@ -37,8 +37,10 @@
   .logo span { font-family: var(--mono); font-weight: 400; font-size: 14px; color: var(--accent); margin-left: 10px; }
   .top p { font-size: 13px; color: var(--faint); font-family: var(--mono); }
   .grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-  .grid > .col:last-child { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
-  @media (max-width: 900px) { .grid > .col:last-child { position: static; max-height: none; overflow: visible; } }
+  .grid > .col:last-child { will-change: transform; }
+  .big { position: relative; z-index: 5; }
+  .big.pinned { background: var(--surface); padding: 8px; margin: -8px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .tip { position: absolute; z-index: 50; max-width: 320px; background: #0c0f14; color: var(--text); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
   @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
   .col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -284,7 +286,7 @@ const PLANS = {
 };
 const fieldIds = ["client","project","qnum","valid","rate","mplan","maint","pay","planfee","fx","hst"];
 
-const customRow = (name = "Custom", hrs = 3) => ({ custom: true, on: true, name, plan: "", cost: 0, cur: "CAD", per: "month", hrs, desc: "" });
+const customRow = (name = "", hrs = 3) => ({ custom: true, on: true, name, plan: "", cost: 0, cur: "CAD", per: "month", hrs, desc: "" });
 // Older quotes kept custom work in a separate list; it now lives in the tools table as custom rows.
 const normalize = (tools, work) => ({ tools: withCatalog(tools || []).concat((work || []).map(w => customRow(w.name, +w.hrs || 0))), work: [] });
 function fresh() { return { tools: [domainRow()].concat(WORK.map(w => customRow(w.name, w.hrs))), work: [] }; }
@@ -312,7 +314,7 @@ function renderTools() {
     return `
     <tr class="${t.on ? "" : "off"}">
       <td><input type="checkbox" id="t-on-${i}" data-i="${i}" data-k="on" ${t.on ? "checked" : ""} aria-label="Include ${esc(t.name)}"></td>
-      <td class="name"><div class="nm"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="label" value="${esc(label)}" title="${esc(label)}" aria-label="Name"><button type="button" class="info${d ? "" : " empty"}" data-desc="${i}" title="${esc(d || "Add a description")}" aria-label="Description">ⓘ</button></div></td>
+      <td class="name"><div class="nm"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="label" value="${esc(label)}" title="${esc(label)}" placeholder="Tool · plan" aria-label="Name"><button type="button" class="info${d ? "" : " empty"}" data-desc="${i}" data-tipText="${esc(d || "No description yet. Click to add one.")}" aria-label="Description: ${esc(d || "none yet")}">ⓘ</button></div></td>
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
       <td><select id="t-bill-${i}" data-i="${i}" data-k="bill" aria-label="Currency and billing period">${["CAD|month", "CAD|year", "USD|month", "USD|year"].map(v => { const [c, pr] = v.split("|"); return `<option value="${v}" ${t.cur === c && t.per === pr ? "selected" : ""}>${c}/${pr === "month" ? "mo" : "yr"}</option>`; }).join("")}</select></td>
       <td><input class="date" type="date" id="t-renews-${i}" data-i="${i}" data-k="renews" value="${esc(t.renews || "")}" aria-label="Renewal date"></td>
@@ -427,17 +429,51 @@ document.addEventListener("click", e => {
   if (dsc) { const i = +dsc.dataset.desc; openDesc.has(i) ? openDesc.delete(i) : openDesc.add(i); renderTools(); if (openDesc.has(i)) $("t-desc-" + i).focus(); }
   if (w) { state.work.splice(+w.dataset.delWork, 1); renderWork(); render(); }
 });
-$("addTool").innerHTML = `<option value="">+ Add…</option><option value="custom">Custom (type it in)</option>` + CATALOG.map((c, i) => `<option value="${i}">${esc(c.name)} · ${esc(c.plan)}</option>`).join("");
+$("addTool").innerHTML = `<option value="">+ Add…</option><option value="custom">Blank</option>` + CATALOG.map((c, i) => `<option value="${i}">${esc(c.name)} · ${esc(c.plan)}</option>`).join("");
 $("addTool").addEventListener("change", e => {
   const v = e.target.value; if (!v) return;
   state.tools.push(v === "custom" ? customRow() : { ...CATALOG[+v], on: true });
   e.target.value = ""; e.stopImmediatePropagation(); renderTools(); render();
-  if (v === "custom") $("t-name-" + (state.tools.length - 1)).select();
+  if (v === "custom") $("t-name-" + (state.tools.length - 1)).focus();
 });
 $("reset").onclick = () => {
   if (LEAD) { state = fresh(); fieldIds.forEach(id => { const d = $(id).defaultValue; if (d !== undefined && $(id).tagName === "INPUT") $(id).value = d; }); $("mplan").value = "plus"; $("maint").value = 200; $("pay").value = "upfront"; $("hst").value = "0"; fillFromLead(LEAD, true); renderTools(); renderWork(); render(); return; }
   state = fresh(); try { localStorage.removeItem("bs2-quote-v2"); } catch (e) {} location.reload();
 };
+
+// Description tooltip for the ⓘ buttons (a real element, so it shows reliably and isn't clipped by the table).
+const tipEl = document.createElement("div"); tipEl.className = "tip"; tipEl.hidden = true; document.body.appendChild(tipEl);
+document.addEventListener("mouseover", e => {
+  const b = e.target.closest("[data-tiptext]"); if (!b) { tipEl.hidden = true; return; }
+  tipEl.textContent = b.dataset.tiptext; tipEl.hidden = false;
+  const r = b.getBoundingClientRect();
+  tipEl.style.left = Math.max(8, Math.min(r.left + scrollX - 8, document.documentElement.clientWidth - tipEl.offsetWidth - 8)) + "px";
+  tipEl.style.top = (r.bottom + scrollY + 6) + "px";
+});
+// Keep the quote preview in view while the options scroll. Works on its own page and inside the portal,
+// where the portal sizes this frame to its content so the main page does the scrolling.
+const pinCol = document.querySelector(".grid > .col:last-child"), pinGrid = document.querySelector(".grid");
+let pinHost = null; try { pinHost = window.frameElement ? window.parent : null; } catch (e) {}
+function placePreview() {
+  if (!pinCol) return;
+  if (matchMedia("(max-width: 900px)").matches) { pinCol.style.transform = ""; return; }
+  const vh = pinHost ? pinHost.innerHeight : innerHeight;
+  const frameTop = pinHost ? window.frameElement.getBoundingClientRect().top : 0;
+  const g = pinGrid.getBoundingClientRect(), h = pinCol.offsetHeight;
+  let shift = 16 - (frameTop + g.top);
+  if (h > vh - 32) shift -= h - (vh - 32); // taller than the screen: scroll it until its bottom shows, then hold
+  shift = Math.max(0, Math.min(shift, g.height - h));
+  pinCol.style.transform = shift ? `translateY(${shift}px)` : "";
+  // When the quote is the longest thing on the page, keep its totals in view instead.
+  const big = pinCol.querySelector(".big"); if (!big) return;
+  big.style.transform = ""; big.classList.remove("pinned");
+  const br = big.getBoundingClientRect(), cr = pinCol.getBoundingClientRect();
+  const bs = Math.max(0, Math.min(16 - (frameTop + br.top), cr.bottom - br.bottom - 24));
+  if (bs > 0) { big.style.transform = `translateY(${bs}px)`; big.classList.add("pinned"); }
+}
+addEventListener("scroll", placePreview, { passive: true }); addEventListener("resize", placePreview);
+if (pinHost) { try { pinHost.addEventListener("scroll", placePreview, { passive: true }); pinHost.addEventListener("resize", placePreview); } catch (e) {} }
+if (window.ResizeObserver) new ResizeObserver(placePreview).observe(document.body);
 
 const saved = load();
 state = saved ? normalize(saved.tools, saved.work) : fresh();
