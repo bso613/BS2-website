@@ -59,11 +59,13 @@
   .nm { display: flex; align-items: center; gap: 6px; }
   td input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   td input[type=number]::-webkit-inner-spin-button, td input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  .info { color: var(--faint); cursor: help; font-size: 15px; flex: none; }
+  .info { color: var(--faint); cursor: pointer; font-size: 15px; flex: none; background: none; border: 0; padding: 0 2px; font-family: inherit; }
+  .info.empty { opacity: .45; }
+  td.desc { cursor: pointer; }
+  tr.descrow td { border-bottom: 1px solid var(--line); padding-top: 0; }
+  tr.descrow textarea { width: 100%; font: inherit; font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid #3a4352; border-radius: 8px; padding: 8px 10px; resize: vertical; }
   .info:hover { color: var(--accent); }
-  tr.work .wnote { font-size: 12px; color: var(--faint); font-family: var(--mono); }
   @media (max-width: 1599px) { td.desc, th.desc { display: none; } }
-  @media (min-width: 1600px) { .info { display: none; } }
   td .date { width: 118px; padding-inline: 5px; font-size: 13px; color-scheme: dark; }
   td.name { min-width: 120px; width: 300px; }
   td.name b { font-weight: 500; display: block; }
@@ -166,8 +168,8 @@
 
 
       <section class="panel" id="toolsPanel">
-        <h2>// tools + custom work</h2>
-        <p class="hint">Tools are paid by the client to each provider, at cost. Hours (setup and custom work) are billed by BS² at your rate.</p>
+        <h2>// tools</h2>
+        <p class="hint">Tick what goes on the quote. Hours are billed by BS² at your rate; tool costs are paid by the client to each provider, at cost. Click ⓘ to see or edit a description.</p>
         <div class="tablewrap">
           <table>
             <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Billed</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th title="Setup hours">Hrs</th><th></th><th class="desc">What it's for</th></tr></thead>
@@ -263,7 +265,7 @@ const svcOf = t => SVC[t.id || (window.BS2_SERVICE_ID ? window.BS2_SERVICE_ID(t.
 const domainRow = () => ({ ...CATALOG[0], on: false });
 // Saved quotes keep their ticked tools; unticked leftovers are dropped, and the domain row is always there.
 function withCatalog(tools) {
-  const kept = tools.filter(t => t.on || t.id === "domain");
+  const kept = tools.filter(t => t.on || t.id === "domain" || t.custom);
   return kept.some(t => t.id === "domain") ? kept : [domainRow()].concat(kept);
 }
 const WORK = [
@@ -282,7 +284,10 @@ const PLANS = {
 };
 const fieldIds = ["client","project","qnum","valid","rate","mplan","maint","pay","planfee","fx","hst"];
 
-function fresh() { return { tools: [domainRow()], work: WORK.map(w => ({...w})) }; }
+const customRow = (name = "Custom", hrs = 3) => ({ custom: true, on: true, name, plan: "", cost: 0, cur: "CAD", per: "month", hrs, desc: "" });
+// Older quotes kept custom work in a separate list; it now lives in the tools table as custom rows.
+const normalize = (tools, work) => ({ tools: withCatalog(tools || []).concat((work || []).map(w => customRow(w.name, +w.hrs || 0))), work: [] });
+function fresh() { return { tools: [domainRow()].concat(WORK.map(w => customRow(w.name, w.hrs))), work: [] }; }
 function load() {
   try { const s = JSON.parse(localStorage.getItem("bs2-quote-v2") || "null"); if (s && s.tools) return s; } catch (e) {}
   return null;
@@ -299,33 +304,31 @@ const money = (n, cur = "CAD") => (cur === "USD" ? "US$" : "$") + n.toLocaleStri
 const moneyR = n => "$" + Math.round(n).toLocaleString("en-CA");
 const num = id => parseFloat($(id).value) || 0;
 
+const descOf = t => t.desc || (svcOf(t) ? svcOf(t).purpose : "");
+const openDesc = new Set();
 function renderTools() {
-  $("tools").innerHTML = state.tools.map((t, i) => `
+  $("tools").innerHTML = state.tools.map((t, i) => {
+    const label = t.plan ? t.name + " · " + t.plan : t.name, d = descOf(t);
+    return `
     <tr class="${t.on ? "" : "off"}">
       <td><input type="checkbox" id="t-on-${i}" data-i="${i}" data-k="on" ${t.on ? "checked" : ""} aria-label="Include ${esc(t.name)}"></td>
-      <td class="name"><div class="nm"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="label" value="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" title="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" aria-label="Tool and plan">${svcOf(t) ? `<span class="info" title="${esc(svcOf(t).purpose)}" aria-label="${esc(svcOf(t).purpose)}">ⓘ</span>` : `<span class="info" style="visibility:hidden" aria-hidden="true">ⓘ</span>`}</div></td>
+      <td class="name"><div class="nm"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="label" value="${esc(label)}" title="${esc(label)}" aria-label="Name"><button type="button" class="info${d ? "" : " empty"}" data-desc="${i}" title="${esc(d || "Add a description")}" aria-label="Description">ⓘ</button></div></td>
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
       <td><select id="t-bill-${i}" data-i="${i}" data-k="bill" aria-label="Currency and billing period">${["CAD|month", "CAD|year", "USD|month", "USD|year"].map(v => { const [c, pr] = v.split("|"); return `<option value="${v}" ${t.cur === c && t.per === pr ? "selected" : ""}>${c}/${pr === "month" ? "mo" : "yr"}</option>`; }).join("")}</select></td>
       <td><input class="date" type="date" id="t-renews-${i}" data-i="${i}" data-k="renews" value="${esc(t.renews || "")}" aria-label="Renewal date"></td>
-      <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Setup hours"></td>
+      <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Hours"></td>
       <td><button class="btn x" type="button" data-del-tool="${i}" aria-label="Remove ${esc(t.name)}">✕</button></td>
-      <td class="desc">${svcOf(t) ? esc(svcOf(t).purpose) : ""}</td>
-    </tr>`).join("") + state.work.map((w, i) => `
-    <tr class="work">
-      <td></td>
-      <td class="name"><div class="nm"><input class="txt" type="text" id="w-name-${i}" data-w="${i}" data-k="name" value="${esc(w.name)}" aria-label="Custom work item"><span class="info" style="visibility:hidden" aria-hidden="true">ⓘ</span></div></td>
-      <td colspan="3" class="wnote">custom work · one-time</td>
-      <td><input class="hrs" type="number" min="0" step="0.5" id="w-hrs-${i}" data-w="${i}" data-k="hrs" value="${w.hrs}" aria-label="Hours"></td>
-      <td><button class="btn x" type="button" data-del-work="${i}" aria-label="Remove ${esc(w.name)}">✕</button></td>
-      <td class="desc">Billed at your hourly rate.</td>
-    </tr>`).join("");
+      <td class="desc" data-desc="${i}">${esc(d)}</td>
+    </tr>${openDesc.has(i) ? `
+    <tr class="descrow"><td></td><td colspan="7"><textarea id="t-desc-${i}" data-i="${i}" data-k="desc" rows="2" placeholder="What it's for, in plain words. Shows on the client's quote.">${esc(d)}</textarea></td></tr>` : ""}`;
+  }).join("");
 }
 function renderWork() { renderTools(); }
 
 function calc() {
   const rate = num("rate"), maint = num("maint"), fx = num("fx") || 1, hst = parseFloat($("hst").value) / 100;
   const on = state.tools.filter(t => t.on);
-  const setupLines = on.map(t => ({ label: `Set up ${t.name}`, hrs: +t.hrs || 0 }))
+  const setupLines = on.map(t => ({ label: t.custom ? t.name + (t.plan ? " · " + t.plan : "") : `Set up ${t.name}`, hrs: +t.hrs || 0 }))
     .concat(state.work.filter(w => (+w.hrs || 0) > 0).map(w => ({ label: w.name, hrs: +w.hrs })));
   const setupHrs = setupLines.reduce((a, l) => a + l.hrs, 0);
   const setup = setupHrs * rate;
@@ -382,13 +385,14 @@ function render() {
   m += L("Maintenance per month", money(c.maint + c.maintTax), "total");
   $("qMaint").innerHTML = m;
 
-  let t = c.on.length ? c.on.map(x => {
+  const listed = c.on.filter(x => !x.custom || +x.cost);
+  let t = listed.length ? listed.map(x => {
     const raw = `${money(+x.cost || 0, x.cur)}/${x.per === "month" ? "mo" : "yr"}`;
     const renews = x.renews ? " · renews " + new Date(x.renews + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" }) : "";
     const cad = x.cur === "USD" && +x.cost ? ` <span style="color:var(--faint)">≈ ${money(c.toolCad(x))}</span>` : "";
-    return L(`${esc(x.name)} <span style="color:var(--faint)">· ${esc(x.plan)}${renews}</span>`, raw + cad) + (svcOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(svcOf(x).purpose)}</p>` : "");
+    return L(`${esc(x.name)}${x.plan || renews ? ` <span style="color:var(--faint)">${x.plan ? "· " + esc(x.plan) : ""}${renews}</span>` : ""}`, raw + cad) + (descOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(descOf(x))}</p>` : "");
   }).join("") : `<p class="empty">No tools ticked.</p>`;
-  if (c.on.length) t += L("Tools per month, CAD estimate", money(c.toolsMonthly), "total");
+  if (listed.length) t += L("Tools per month, CAD estimate", money(c.toolsMonthly), "total");
   $("qTools").innerHTML = t;
 
   $("vercelFlag").hidden = !state.tools.some(x => x.on && /vercel/i.test(x.name) && +x.cost === 0);
@@ -418,15 +422,17 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => { if (e.target.tagName === "SELECT") { e.target.dispatchEvent(new Event("input", { bubbles: true })); } });
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-del-tool]"), w = e.target.closest("[data-del-work]");
-  if (t) { state.tools.splice(+t.dataset.delTool, 1); renderTools(); render(); }
+  if (t) { state.tools.splice(+t.dataset.delTool, 1); openDesc.clear(); renderTools(); render(); }
+  const dsc = e.target.closest("[data-desc]");
+  if (dsc) { const i = +dsc.dataset.desc; openDesc.has(i) ? openDesc.delete(i) : openDesc.add(i); renderTools(); if (openDesc.has(i)) $("t-desc-" + i).focus(); }
   if (w) { state.work.splice(+w.dataset.delWork, 1); renderWork(); render(); }
 });
-$("addTool").innerHTML = `<option value="">+ Add a tool or custom work…</option><option value="work">Custom work (one-time hours)</option>` + CATALOG.map((c, i) => `<option value="${i}">${esc(c.name)} · ${esc(c.plan)}</option>`).join("") + `<option value="custom">Other (type it in)</option>`;
+$("addTool").innerHTML = `<option value="">+ Add…</option><option value="custom">Custom (type it in)</option>` + CATALOG.map((c, i) => `<option value="${i}">${esc(c.name)} · ${esc(c.plan)}</option>`).join("");
 $("addTool").addEventListener("change", e => {
   const v = e.target.value; if (!v) return;
-  if (v === "work") { state.work.push({ name: "Custom work", hrs: 3 }); e.target.value = ""; e.stopImmediatePropagation(); renderTools(); render(); $("w-name-" + (state.work.length - 1)).select(); return; }
-  state.tools.push(v === "custom" ? { on: true, name: "New tool", plan: "Plan", cost: 0, cur: "USD", per: "month", hrs: 3 } : { ...CATALOG[+v], on: true });
+  state.tools.push(v === "custom" ? customRow() : { ...CATALOG[+v], on: true });
   e.target.value = ""; e.stopImmediatePropagation(); renderTools(); render();
+  if (v === "custom") $("t-name-" + (state.tools.length - 1)).select();
 });
 $("reset").onclick = () => {
   if (LEAD) { state = fresh(); fieldIds.forEach(id => { const d = $(id).defaultValue; if (d !== undefined && $(id).tagName === "INPUT") $(id).value = d; }); $("mplan").value = "plus"; $("maint").value = 200; $("pay").value = "upfront"; $("hst").value = "0"; fillFromLead(LEAD, true); renderTools(); renderWork(); render(); return; }
@@ -434,7 +440,7 @@ $("reset").onclick = () => {
 };
 
 const saved = load();
-state = saved ? { tools: withCatalog(saved.tools), work: saved.work || [] } : fresh();
+state = saved ? normalize(saved.tools, saved.work) : fresh();
 if (saved && saved.fields) fieldIds.forEach(id => { if (saved.fields[id] !== undefined) $(id).value = saved.fields[id]; });
 if (saved && saved.fields && saved.fields.mplan === undefined) { $("mplan").value = "plus"; $("maint").value = 200; }
 renderTools(); renderWork(); render();
@@ -450,7 +456,7 @@ function leadLabel(l) { return (l.business || l.name || l.email) + (l.business &
 function fillFromLead(l, fresh) {
   const q = l.quote || {};
   if (!fresh && q.builder && q.builder.tools) {
-    state = { tools: withCatalog(q.builder.tools), work: q.builder.work || [] };
+    state = normalize(q.builder.tools, q.builder.work);
     fieldIds.forEach(id => { if (q.builder.fields && q.builder.fields[id] !== undefined) $(id).value = q.builder.fields[id]; });
   } else {
     $("project").value = (l.intake || {})["What can I help with?"] || "";
@@ -487,8 +493,8 @@ function snapshot() {
     date: new Date().toISOString().slice(0, 10), valid_until: until.toLocaleDateString("en-CA"),
     valid_until_label: until.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }),
     big: [...document.querySelectorAll(".big > div")].filter(d => !d.hidden).map(d => ({ label: txt(d.querySelector("small")), value: txt(d.querySelector("strong")) })),
-    guide: state.tools.filter(t => t.on).map(t => { const v = svcOf(t) || {};
-      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: v.purpose || "", url: v.url || "", signup: v.signup || "", tip: v.tip || "", cc: !!t.cc, renews: t.renews || "" }; }),
+    guide: state.tools.filter(t => t.on && (!t.custom || +t.cost)).map(t => { const v = svcOf(t) || {};
+      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: descOf(t), url: v.url || "", signup: v.signup || "", tip: v.tip || "", cc: !!t.cc, renews: t.renews || "" }; }),
     sections: [...document.querySelectorAll(".quote .qsec")].map(sec => ({
       title: txt(sec.querySelector("h4")), note: sec.querySelector(".sub") ? txt(sec.querySelector(".sub")) : "",
       lines: [...sec.querySelectorAll(".line")].map(l => { const sp = l.children; return { label: txt(sp[0]), value: sp.length > 1 ? txt(sp[sp.length - 1]) : "", total: l.classList.contains("total") }; }),
