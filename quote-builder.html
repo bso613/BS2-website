@@ -141,7 +141,7 @@
           <label class="f">Monthly maintenance (CAD)<input id="maint" type="number" min="0" step="5" value="200"></label>
           <label class="f">USD → CAD rate<input id="fx" type="number" min="0" step="0.01" value="1.40"></label>
           <label class="f">Setup payment
-            <select id="pay"><option value="upfront">Upfront (50% deposit)</option><option value="plan">Spread over 12 months</option></select>
+            <select id="pay"><option value="upfront">Upfront (50% deposit)</option><option value="plan">Spread over 12 months</option><option value="completion">Quote Completed (100%)</option></select>
           </label>
           <label class="f">Plan fee (%)<input id="planfee" type="number" min="0" step="1" value="10"></label>
           <label class="f">HST on your fees
@@ -319,13 +319,13 @@ function calc() {
   const toolCad = t => (+t.cost || 0) * (t.cur === "USD" ? fx : 1);
   const toolsMonthly = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) : toolCad(t) / 12), 0);
   const toolsYear = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) * 12 : toolCad(t)), 0);
-  const plan = $("pay").value === "plan";
+  const plan = $("pay").value === "plan", completion = $("pay").value === "completion";
   const planFee = (setup + setupTax) * (num("planfee") / 100);
   const planTotal = setup + setupTax + planFee;
   const planMonthly = planTotal / 12;
   const monthlyAfter = maint + maintTax + toolsMonthly;
   return { rate, maint, fx, hst, on, setupLines, setupHrs, setup, setupTax, maintTax, toolCad, toolsMonthly, toolsYear,
-    plan, planFee, planTotal, planMonthly, monthlyAfter,
+    plan, completion, planFee, planTotal, planMonthly, monthlyAfter,
     monthlyAll: monthlyAfter + (plan ? planMonthly : 0),
     yearAll: (plan ? planTotal : setup + setupTax) + (maint + maintTax) * 12 + toolsYear };
 }
@@ -338,7 +338,7 @@ function render() {
   $("qTitle").textContent = `Quote for ${$("client").value || "client"}`;
   $("qMeta").innerHTML = `${esc($("qnum").value)}<br>${d(today)}<br>valid until ${d(until)}`;
   $("bSetup").textContent = c.plan ? "$0" : moneyR(c.setup + c.setupTax);
-  $("lSetup").textContent = c.plan ? "due upfront" : "one-time setup";
+  $("lSetup").textContent = c.plan ? "due upfront" : c.completion ? "due on completion" : "one-time setup";
   $("bMonthly").textContent = moneyR(c.monthlyAll);
   $("lMonthly").textContent = c.plan ? "monthly, months 1-12" : "monthly, all-in";
   $("tAfter").hidden = !c.plan;
@@ -352,6 +352,7 @@ function render() {
     s += L(`${c.setupHrs} h at ${money(c.rate)}/h`, "", "");
     if (c.hst) s += L(`HST ${Math.round(c.hst*100)}%`, money(c.setupTax));
     s += L("Setup total", money(c.setup + c.setupTax), "total");
+    if (c.completion) s += `<p class="sub">No deposit. 100% of the setup is due once the work is complete.</p>`;
     if (c.plan) {
       if (c.planFee) s += L(`Payment plan fee (${num("planfee")}%)`, money(c.planFee));
       s += L("12 monthly payments of", money(c.planMonthly), "total");
@@ -431,7 +432,7 @@ function fillFromLead(l, fresh) {
   } else {
     $("project").value = (l.intake || {})["What can I help with?"] || "";
     if (q.plan) { const k = Object.keys(PLAN_NAME).find(k => PLAN_NAME[k] === q.plan); if (k && PLANS[k].price !== null) { $("mplan").value = k; $("maint").value = PLANS[k].price; } }
-    if (q.spread) $("pay").value = "plan";
+    if (q.spread) $("pay").value = "plan"; else if (q.on_completion) $("pay").value = "completion";
   }
   $("client").value = l.business || l.name || "";
   $("qnum").value = q.num || "Q-" + new Date().getFullYear() + "-" + String(l.id).slice(0, 4).toUpperCase();
@@ -446,7 +447,7 @@ async function saveLead() {
   const quote = { ...(LEAD.quote || {}),
     num: $("qnum").value, project: $("project").value,
     setup: Math.round((c.setup + c.setupTax) * 100) / 100,
-    plan: PLAN_NAME[$("mplan").value] || "Custom", maint: c.maint, spread: c.plan, planfee: num("planfee"),
+    plan: PLAN_NAME[$("mplan").value] || "Custom", maint: c.maint, spread: c.plan, on_completion: c.completion, planfee: num("planfee"),
     monthly: Math.round(c.monthlyAll * 100) / 100, monthly_after: Math.round(c.monthlyAfter * 100) / 100,
     tools_monthly: Math.round(c.toolsMonthly * 100) / 100, first_year: Math.round(c.yearAll),
     builder: { tools: state.tools, work: state.work, fields }, saved_at: new Date().toISOString() };
@@ -490,7 +491,7 @@ function openCompose() {
   const q = LEAD.quote || {};
   $("cTo").textContent = (LEAD.name ? LEAD.name + " · " : "") + LEAD.email;
   $("cSubj").value = (q.sent_at ? "Updated quote" : "Your quote") + " from BS2 (" + $("qnum").value + ")";
-  $("cMsg").value = `Hi ${first},\n\nThanks for taking the time to talk. Here's ${q.sent_at ? "the updated" : "your"} quote${$("project").value ? " for " + $("project").value.toLowerCase() : ""}. It lays out the setup, the monthly plan and the tools you'd own, with their costs. At the bottom there's a start-up guide that explains what each tool does and links to where you sign up.\n\nIf it looks good, you can accept it right from the page. The payment terms are spelled out there, and you can pay the deposit in the same step. Any questions, just reply here.\n\nBen\nBS2`;
+  $("cMsg").value = `Hi ${first},\n\nThanks for taking the time to talk. Here's ${q.sent_at ? "the updated" : "your"} quote${$("project").value ? " for " + $("project").value.toLowerCase() : ""}. It lays out the setup, the monthly plan and the tools you'd own, with their costs. At the bottom there's a start-up guide that explains what each tool does and links to where you sign up.\n\nIf it looks good, you can accept it right from the page. The payment terms are spelled out there${$("pay").value === "completion" ? ". There's nothing to pay until the work is done" : ", and you can pay the deposit in the same step"}. Any questions, just reply here.\n\nBen\nBS2`;
   $("compose").hidden = false; $("cMsg").focus();
 }
 async function sendQuote() {

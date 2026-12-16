@@ -351,8 +351,9 @@
       const lines = [];
       if (dp.paid_at) lines.push(`<p class="line ok">✓ ${e(dp.label || "first payment")}${amt(dp)} ${dp.pending ? "received, clearing" : "paid"} ${d(dp.paid_at)}</p>`);
       if (fp.paid_at) lines.push(`<p class="line ok">✓ ${e(fp.label || "final payment")}${amt(fp)} paid ${d(fp.paid_at)}</p>`);
-      if (!dp.paid_at) lines.push(`<p class="line">Your first payment is due: card or bank debit.</p>${payLink}`);
-      else if (fp.requested_at && !fp.paid_at) lines.push(`<p class="line">Project delivered. The rest of your setup and your monthly plan are ready to pay.</p>${payLink}`);
+      if (q.on_completion && !fp.requested_at) lines.push(`<p class="line">Nothing to pay until your project is complete.</p>`);
+      else if (!dp.paid_at && !q.on_completion) lines.push(`<p class="line">Your first payment is due: card or bank debit.</p>${payLink}`);
+      else if (fp.requested_at && !fp.paid_at) lines.push(`<p class="line">Project delivered. ${q.on_completion ? "Your setup" : "The rest of your setup"} and your monthly plan are ready to pay.</p>${payLink}`);
       $("tPay").innerHTML = lines.join("");
       if (fp.requested_at) $("tInv").innerHTML = `<p class="line">${fp.paid_at ? "✓ setup paid in full." : "Final setup invoice sent " + d(fp.requested_at) + "."}${fp.monthly ? `<small>monthly plan: $${(fp.monthly / 100).toFixed(2)}, renews automatically</small>` : ""}</p>`;
     }
@@ -439,8 +440,11 @@
     const pay = new Date(today); pay.setDate(pay.getDate() + 7);
     const live = new Date(today); live.setDate(live.getDate() + 45);
     if (q.spread) { for (const d of occurrences(pay, "month", until)) ev.push({ d, amt: mo, name: nm(l) + " · monthly plan", kind: "in", proj: true }); return ev; }
-    if (setup) ev.push({ d: pay, amt: Math.round(setup * 50) / 100, name: nm(l) + " · 50% deposit", kind: "in", proj: true });
-    if (setup && live <= until) ev.push({ d: live, amt: setup - Math.round(setup * 50) / 100, name: nm(l) + " · rest of setup", kind: "in", proj: true });
+    if (q.on_completion) { if (setup && live <= until) ev.push({ d: live, amt: setup, name: nm(l) + " · setup, 100% on completion", kind: "in", proj: true }); }
+    else {
+      if (setup) ev.push({ d: pay, amt: Math.round(setup * 50) / 100, name: nm(l) + " · 50% deposit", kind: "in", proj: true });
+      if (setup && live <= until) ev.push({ d: live, amt: setup - Math.round(setup * 50) / 100, name: nm(l) + " · rest of setup", kind: "in", proj: true });
+    }
     if (mo) for (const d of occurrences(live, "month", until)) ev.push({ d, amt: mo, name: nm(l) + " · monthly plan", kind: "in", proj: true });
     return ev;
   }
@@ -485,9 +489,9 @@
 
     // Next 90 days: only what's still to come, plus ticked deals in italics.
     const up = next.concat(proj).sort((a, b) => a.d - b.d);
-    const owed = LEADS.filter(l => l.quote?.deposit?.paid_at && !l.quote.final?.paid_at && !l.quote.spread);
+    const owed = LEADS.filter(l => (l.quote?.deposit?.paid_at || (l.quote?.on_completion && l.stage === "client")) && !l.quote.final?.paid_at && !l.quote.spread);
     $("upcoming").innerHTML = (up.length ? up.map(row).join("") : '<p class="sub">Nothing coming up.</p>')
-      + owed.map(l => { const q = l.quote, rest = (+q.setup || 0) - (q.deposit.once ?? q.deposit.cents ?? 0) / 100; return `<div class="row2"><span class="d mono">on delivery</span><span>${escH(nm(l))} · rest of setup${q.monthly ? " + " + cad(+q.monthly) + "/mo starts" : ""}</span><span class="mono in">+${cad2(rest)}</span></div>`; }).join("");
+      + owed.map(l => { const q = l.quote, rest = (+q.setup || 0) - (q.on_completion ? 0 : (q.deposit.once ?? q.deposit.cents ?? 0) / 100); return `<div class="row2"><span class="d mono">on delivery</span><span>${escH(nm(l))} · ${q.on_completion ? "setup (100%)" : "rest of setup"}${q.monthly ? " + " + cad(+q.monthly) + "/mo starts" : ""}</span><span class="mono in">+${cad2(rest)}</span></div>`; }).join("");
 
     // Quotes out for approval, with what signing each one changes.
     if (!deals.length) { $("pending").innerHTML = '<p class="sub">No quotes waiting on a client right now. Sent quotes show up here until the first payment comes in.</p>'; }
