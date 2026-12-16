@@ -100,7 +100,7 @@ function guideHtml(q) {
     <p class="note">These are the accounts your setup uses. Each one is in your name, so you own it and pay the provider directly. You can open them now or wait for your kickoff call with Ben.</p>
     <ol class="steps">
       <li><b>Use your business email for every account</b><span>Keep the logins in a password manager. Once you're in, invite ben@bs2.ca as an admin or team member. Never send Ben your password.</span></li>
-      ${items.map(i => `<li><b>${esc(i.name)}</b> <span class="cost mono">${esc([i.plan, i.cost, i.renews ? "renews " + longDate(i.renews + "T00:00") : ""].filter(Boolean).join(" · "))}</span>
+      ${items.map(i => `<li><b>${esc(i.name)}</b> <span class="cost mono">${esc([i.plan, i.cost, i.paid ? "you've paid the current term" : "", i.renews ? "renews " + longDate(i.renews + "T00:00") : ""].filter(Boolean).join(" · "))}</span>
         ${i.cc ? `<span class="tip">You'll add your own credit card to this account. Never send card details to Ben.</span>` : ""}
         ${i.purpose ? `<span>${esc(i.purpose)}</span>` : ""}
         ${i.tip ? `<span class="tip">Tip: ${esc(i.tip)}</span>` : ""}
