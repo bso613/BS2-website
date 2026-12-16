@@ -129,7 +129,7 @@
   .impact { border: 1px dashed var(--line-2, #3a4352); border-radius: 10px; padding: 12px; font-size: 14px; display: grid; gap: 6px; }
   .impact b { font-weight: 600; }
   .addexp { display: grid; grid-template-columns: 1fr 1fr 1.3fr auto; gap: 8px; margin-top: 6px; }
-  .addexp #eName { grid-column: 1 / -1; }
+  .addexp #eName, .addexp #eCat { grid-column: 1 / -1; }
   @media (max-width: 600px) { .addexp { grid-template-columns: 1fr 1fr; } }
   .addexp.addpb { grid-template-columns: 1fr 1.3fr auto; }
   .sbig { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -241,7 +241,8 @@
                   <div><span class="sub mono">profit</span><span class="v" id="pNet">$0</span></div>
                 </div>
                 <details class="ledger"><summary id="ledgerSum">What's been paid</summary><div id="ledger"></div></details>
-                <p class="sub">Your fiscal year is the calendar year (sole proprietor). Stripe fees aren't counted yet.</p>
+                <details class="ledger"><summary id="catSum">By tax category</summary><div id="cats"></div></details>
+                <p class="sub">Your fiscal year is the calendar year (sole proprietor). Money out includes Stripe fees. Categories follow the lines of the CRA business income form (T2125).</p>
               </div>
               <div class="card2"><h3>Next 90 days</h3><div id="upcoming"></div></div>
             </div>
@@ -251,6 +252,7 @@
               <div class="card2"><h3>Your expenses</h3><div id="expList"></div>
                 <form class="addexp" id="expForm">
                   <input id="eName" placeholder="Name, e.g. Insurance" required aria-label="Expense name">
+                  <select id="eCat" aria-label="Tax category"></select>
                   <input id="eAmt" placeholder="$ amount" inputmode="decimal" required aria-label="Amount">
                   <select id="eEvery" aria-label="How often"><option value="month">monthly</option><option value="year">yearly</option><option value="once">once</option></select>
                   <input id="eDue" type="date" required aria-label="First payment date" title="First payment date (past is fine)">
@@ -418,7 +420,15 @@
   const addMonths = (d, n) => { const x = new Date(d); const day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
   const fmtD = d => d.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
   const escH = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  let SB = null, LEADS = [], EXP = [], PB = [];
+  let SB = null, LEADS = [], EXP = [], PB = [], FEES = {};
+  // Tax categories = CRA T2125 expense lines (sole proprietor).
+  const CATS = [
+    ["software", "Software & subscriptions", "9270"], ["insurance", "Insurance", "8690"], ["fees", "Licences, memberships & registrations", "8760"],
+    ["bank", "Bank charges & payment fees", "8710"], ["advertising", "Advertising", "8521"], ["professional", "Legal & accounting", "8860"],
+    ["phone", "Phone & internet", "9220"], ["supplies", "Office supplies", "8811"], ["meals", "Meals (50% deductible)", "8523"],
+    ["travel", "Travel", "9200"], ["vehicle", "Vehicle", "9281"], ["other", "Other", "9270"]];
+  const CAT = Object.fromEntries(CATS.map(([k, n, l]) => [k, { n, l }]));
+  $("eCat").innerHTML = CATS.map(([k, n, l]) => `<option value="${k}">${n} · line ${l}</option>`).join("");
   async function initMoney(sb) {
     if (!sb) return; SB = sb;
     const [l, e] = await Promise.all([sb.from("leads").select("*").in("stage", ["quote", "agreement", "client"]), sb.from("expenses").select("*").order("next_due")]);
@@ -450,7 +460,7 @@
     const ev = [];
     for (const x of EXP) {
       const st = day0((x.start_date || x.next_due) + "T00:00");
-      for (const d of occurrences(st, x.every, until)) ev.push({ d, amt: -x.amount, name: x.name, kind: "out" });
+      for (const d of occurrences(st, x.every, until)) ev.push({ d, amt: -x.amount, name: x.name, kind: "out", cat: x.category || "other" });
     }
     for (const l of LEADS) {
       const q = l.quote || {};
@@ -510,7 +520,12 @@
     fy.value = [...fy.options].some(o => o.value === keep) ? keep : "all";
     const inFy = i => fy.value === "all" || i.d.getFullYear() === +fy.value;
     const paid = past.filter(inFy).sort((a, b) => b.d - a.d);
-    const pIn = sum(paid.filter(i => i.amt > 0), i => i.amt), pOut = -sum(paid.filter(i => i.amt < 0), i => i.amt);
+    const fees = fy.value === "all" ? sum(Object.values(FEES), x => x) : (FEES[fy.value] || 0);
+    const pIn = sum(paid.filter(i => i.amt > 0), i => i.amt), pOut = -sum(paid.filter(i => i.amt < 0), i => i.amt) + fees;
+    const byCat = {}; for (const i of paid.filter(i => i.amt < 0)) byCat[i.cat] = (byCat[i.cat] || 0) - i.amt;
+    if (fees) byCat.bank = (byCat.bank || 0) + fees;
+    const catRows = CATS.filter(([k]) => byCat[k]).map(([k, n, l]) => `<div class="row2"><span class="d mono">${l}</span><span>${n}${k === "bank" && fees ? ` <span class="sub">incl. ${cad2(fees)} Stripe fees</span>` : ""}</span><span class="mono out">${cad2(byCat[k])}</span></div>`);
+    $("cats").innerHTML = catRows.length ? catRows.join("") : '<p class="sub">No expenses in this period.</p>';
     $("pIn").textContent = cad2(pIn); $("pOut").textContent = cad2(pOut); $("pNet").textContent = (pIn - pOut < 0 ? "-" : "") + cad2(Math.abs(pIn - pOut));
     $("pNet").className = "v " + (pIn - pOut >= 0 ? "in" : "out");
     $("ledgerSum").textContent = `What's been paid (${paid.length})`;
@@ -542,7 +557,7 @@
     $("expList").innerHTML = EXP.length ? EXP.map(x => {
       const st = day0((x.start_date || x.next_due) + "T00:00"), nxt = x.every === "once" ? (st > today ? st : null) : occurrences(st, x.every, addMonths(today, 13)).find(d => d > today);
       const when = nxt ? "next " + fmtD(nxt) : "paid " + fmtD(st);
-      return `<div class="row2"><span class="d mono">${x.every === "once" ? "once" : x.every + "ly"}</span><span>${escH(x.name)} <span class="sub">${when}</span></span><span class="mono out">${cad2(x.amount)}<button class="x" data-del="${x.id}" title="Remove" aria-label="Remove ${escH(x.name)}">×</button></span></div>`;
+      return `<div class="row2"><span class="d mono">${x.every === "once" ? "once" : x.every + "ly"}</span><span>${escH(x.name)} <span class="sub">${escH((CAT[x.category] || CAT.other).n)} · ${when}</span></span><span class="mono out">${cad2(x.amount)}<button class="x" data-del="${x.id}" title="Remove" aria-label="Remove ${escH(x.name)}">×</button></span></div>`;
     }).join("") : '<p class="sub">Add your bills below, like insurance or your domain.</p>';
 
     // Pay yourself back: every expense paid to date, minus paybacks logged.
@@ -558,6 +573,8 @@
     let msg = data?.error;
     if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = "Couldn't reach Stripe right now."; } }
     if (msg) { box.innerHTML = `<p class="sub">${escH(msg)}</p>`; return; }
+    FEES = data.fees || {}; renderMoney();
+    const yrFees = FEES[new Date().getFullYear()] || 0;
     const DAYS = { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday" };
     const s = data.schedule, ord = n => n + (["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th");
     const sched = !s ? "Couldn't read your payout schedule" + (data.scheduleError ? ": " + data.scheduleError : ".")
@@ -568,7 +585,7 @@
     const ST = { paid: "arrived", in_transit: "on the way", pending: "on the way", failed: "failed", canceled: "canceled" };
     const pays = (data.payouts || []).map(p => `<div class="row2"><span class="d mono">${fmtD(new Date(p.arrival * 1000))}</span><span>Payout to your bank <span class="sub">${ST[p.status] || p.status}${p.automatic ? "" : " · manual"}</span></span><span class="mono ${p.status === "failed" ? "out" : "in"}">${cad2(p.amount)}</span></div>`).join("");
     box.innerHTML = `<div class="sbig"><div><span class="sub mono">available</span><span class="v ${data.available < 0 ? "out" : "in"}">${data.available < 0 ? "-" : ""}${cad2(Math.abs(data.available))}</span></div><div><span class="sub mono">still clearing</span><span class="v">${cad2(data.pending)}</span></div></div>
-      <p class="sub" style="font-size:13px">Payouts: ${escH(sched)}</p>${pays || '<p class="sub">No payouts yet.</p>'}`;
+      <p class="sub" style="font-size:13px">Payouts: ${escH(sched)}<br>Stripe fees this year: ${cad2(yrFees)}${data.feesError ? " (couldn't read: " + escH(data.feesError) + ")" : " (taken before payouts)"}</p>${pays || '<p class="sub">No payouts yet.</p>'}`;
   }
   $("pbForm").addEventListener("submit", async e => {
     e.preventDefault(); if (!SB) return;
@@ -588,7 +605,7 @@
   $("pending").addEventListener("change", e => { const id = e.target.dataset.pick; if (!id) return; e.target.checked ? PICK.add(id) : PICK.delete(id); renderMoney(); });
   $("expForm").addEventListener("submit", async e => {
     e.preventDefault(); if (!SB) return;
-    const row = { name: $("eName").value.trim(), amount: parseFloat($("eAmt").value.replace(/[^0-9.]/g, "")) || 0, every: $("eEvery").value, next_due: $("eDue").value, start_date: $("eDue").value };
+    const row = { name: $("eName").value.trim(), amount: parseFloat($("eAmt").value.replace(/[^0-9.]/g, "")) || 0, every: $("eEvery").value, category: $("eCat").value, next_due: $("eDue").value, start_date: $("eDue").value };
     const { data, error } = await SB.from("expenses").insert(row).select().single();
     if (error) { $("moneyMsg").hidden = false; $("moneyMsg").textContent = "Couldn't add: " + error.message; return; }
     EXP.push(data); EXP.sort((a, b) => a.next_due.localeCompare(b.next_due)); $("expForm").reset(); renderMoney();
