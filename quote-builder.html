@@ -59,6 +59,7 @@
   tr.off td:not(:first-child) { opacity: .45; }
   td.desc, th.desc { font-size: 12px; color: var(--faint); line-height: 1.4; min-width: 200px; max-width: 420px; }
   .nm { display: flex; align-items: center; gap: 6px; }
+  th.cp, td.cp { text-align: center; white-space: nowrap; }
   td input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   td input[type=number]::-webkit-inner-spin-button, td input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .info { color: var(--faint); cursor: pointer; font-size: 15px; flex: none; background: none; border: 0; padding: 0 2px; font-family: inherit; }
@@ -174,7 +175,7 @@
         <p class="hint">Tick what goes on the quote. Hours are billed by BS² at your rate; tool costs are paid by the client to each provider, at cost. Click ⓘ to see or edit a description.</p>
         <div class="tablewrap">
           <table>
-            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Billed</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th title="Setup hours">Hrs</th><th></th><th class="desc">What it's for</th></tr></thead>
+            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Billed</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th class="cp" title="Client paid renewal: they already paid the current term, so it isn't charged on this quote">Client paid</th><th title="Setup hours">Hrs</th><th></th><th class="desc">What it's for</th></tr></thead>
             <tbody id="tools"></tbody>
           </table>
         </div>
@@ -318,11 +319,12 @@ function renderTools() {
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
       <td><select id="t-bill-${i}" data-i="${i}" data-k="bill" aria-label="Currency and billing period">${["CAD|month", "CAD|year", "USD|month", "USD|year"].map(v => { const [c, pr] = v.split("|"); return `<option value="${v}" ${t.cur === c && t.per === pr ? "selected" : ""}>${c}/${pr === "month" ? "mo" : "yr"}</option>`; }).join("")}</select></td>
       <td><input class="date" type="date" id="t-renews-${i}" data-i="${i}" data-k="renews" value="${esc(t.renews || "")}" aria-label="Renewal date"></td>
+      <td class="cp"><input type="checkbox" id="t-paid-${i}" data-i="${i}" data-k="free1" ${t.free1 ? "checked" : ""} title="Client paid renewal" aria-label="Client paid renewal"></td>
       <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Hours"></td>
       <td><button class="btn x" type="button" data-del-tool="${i}" aria-label="Remove ${esc(t.name)}">✕</button></td>
       <td class="desc" data-desc="${i}">${esc(d)}</td>
     </tr>${openDesc.has(i) ? `
-    <tr class="descrow"><td></td><td colspan="7"><textarea id="t-desc-${i}" data-i="${i}" data-k="desc" rows="2" placeholder="What it's for, in plain words. Shows on the client's quote.">${esc(d)}</textarea></td></tr>` : ""}`;
+    <tr class="descrow"><td></td><td colspan="8"><textarea id="t-desc-${i}" data-i="${i}" data-k="desc" rows="2" placeholder="What it's for, in plain words. Shows on the client's quote.">${esc(d)}</textarea></td></tr>` : ""}`;
   }).join("");
 }
 function renderWork() { renderTools(); }
@@ -337,8 +339,8 @@ function calc() {
   const setupTax = setup * hst, maintTax = maint * hst;
   const toolCad = t => (+t.cost || 0) * (t.cur === "USD" ? fx : 1);
   const toolsMonthly = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) : toolCad(t) / 12), 0);
-  const yearOut = new Date(); yearOut.setFullYear(yearOut.getFullYear() + 1);
-  const toolsYear = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) * 12 : t.renews && new Date(t.renews + "T00:00") >= yearOut ? 0 : toolCad(t)), 0);
+  // Client paid renewal: the client already paid this term, so it isn't charged on this quote.
+  const toolsYear = on.reduce((a, t) => t.free1 ? a : a + (t.per === "month" ? toolCad(t) * 12 : toolCad(t)), 0);
   const plan = $("pay").value === "plan", completion = $("pay").value === "completion";
   const planFee = (setup + setupTax) * (num("planfee") / 100);
   const planTotal = setup + setupTax + planFee;
@@ -390,7 +392,8 @@ function render() {
   const listed = c.on.filter(x => !x.custom || +x.cost);
   let t = listed.length ? listed.map(x => {
     const raw = `${money(+x.cost || 0, x.cur)}/${x.per === "month" ? "mo" : "yr"}`;
-    const renews = x.renews ? " · renews " + new Date(x.renews + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" }) : "";
+    const rd = x.renews ? new Date(x.renews + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" }) : "";
+    const renews = x.free1 ? " · client paid" + (rd ? ", renews " + rd : "") : rd ? " · renews " + rd : "";
     const cad = x.cur === "USD" && +x.cost ? ` <span style="color:var(--faint)">≈ ${money(c.toolCad(x))}</span>` : "";
     return L(`${esc(x.name)}${x.plan || renews ? ` <span style="color:var(--faint)">${x.plan ? "· " + esc(x.plan) : ""}${renews}</span>` : ""}`, raw + cad) + (descOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(descOf(x))}</p>` : "");
   }).join("") : `<p class="empty">No tools ticked.</p>`;
@@ -530,7 +533,7 @@ function snapshot() {
     valid_until_label: until.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }),
     big: [...document.querySelectorAll(".big > div")].filter(d => !d.hidden).map(d => ({ label: txt(d.querySelector("small")), value: txt(d.querySelector("strong")) })),
     guide: state.tools.filter(t => t.on && (!t.custom || +t.cost)).map(t => { const v = svcOf(t) || {};
-      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: descOf(t), url: v.url || "", signup: v.signup || "", tip: v.tip || "", cc: !!t.cc, renews: t.renews || "" }; }),
+      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: descOf(t), url: v.url || "", signup: v.signup || "", tip: v.tip || "", cc: !!t.cc, paid: !!t.free1, renews: t.renews || "" }; }),
     sections: [...document.querySelectorAll(".quote .qsec")].map(sec => ({
       title: txt(sec.querySelector("h4")), note: sec.querySelector(".sub") ? txt(sec.querySelector(".sub")) : "",
       lines: [...sec.querySelectorAll(".line")].map(l => { const sp = l.children; return { label: txt(sp[0]), value: sp.length > 1 ? txt(sp[sp.length - 1]) : "", total: l.classList.contains("total") }; }),
