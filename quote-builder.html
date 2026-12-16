@@ -53,8 +53,9 @@
   th { text-align: left; font-weight: 500; color: var(--faint); font-family: var(--mono); font-size: 11px; padding: 6px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr.off td:not(:first-child) { opacity: .45; }
+  td.desc { font-size: 12px; color: var(--faint); line-height: 1.4; min-width: 220px; max-width: 420px; }
   td .date { width: 118px; padding-inline: 5px; font-size: 13px; color-scheme: dark; }
-  td.name { min-width: 120px; }
+  td.name { min-width: 120px; width: 300px; }
   td.name b { font-weight: 500; display: block; }
   td.name small { color: var(--faint); font-size: 12px; }
   td .num { width: 64px; }
@@ -119,6 +120,19 @@
     <a id="backPipe" class="btn" href="pipeline.html" hidden style="text-decoration:none">← Back to pipeline</a>
   </div>
 
+  <section class="panel" id="toolsPanel">
+        <h2>// tools (client pays the provider directly, at cost)</h2>
+        <p class="hint">Tick the tools you recommend. Each one adds its setup hours to the one-time labour, at 3 hours by default. Costs are the provider's list price before tax.</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Cur.</th><th>Per</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th title="Setup hours">Hrs</th><th></th><th>What it's for</th></tr></thead>
+            <tbody id="tools"></tbody>
+          </table>
+        </div>
+        <div class="row"><select id="addTool" aria-label="Add a tool" style="max-width:340px"></select></div>
+        <p class="flag" id="vercelFlag" hidden>Vercel's free Hobby plan is for personal, non-commercial use only. A business site needs Pro.</p>
+  </section>
+
   <div class="grid">
     <div class="col">
 
@@ -152,18 +166,6 @@
         <p class="hint">Pick a plan, or type any amount for a custom price. "Spread over 12 months" adds the plan fee to the setup and splits it into 12 monthly payments (12-month minimum term). Check the USD rate on the day you send the quote.</p>
       </section>
 
-      <section class="panel">
-        <h2>// tools (client pays the provider directly, at cost)</h2>
-        <p class="hint">Tick the tools you recommend. Each one adds its setup hours to the one-time labour, at 3 hours by default. Costs are the provider's list price before tax.</p>
-        <div class="tablewrap">
-          <table>
-            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Cur.</th><th>Per</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th title="Setup hours">Hrs</th><th></th></tr></thead>
-            <tbody id="tools"></tbody>
-          </table>
-        </div>
-        <div class="row"><select id="addTool" aria-label="Add a tool" style="max-width:340px"></select></div>
-        <p class="flag" id="vercelFlag" hidden>Vercel's free Hobby plan is for personal, non-commercial use only. A business site needs Pro.</p>
-      </section>
 
       <section class="panel">
         <h2>// custom work (one-time)</h2>
@@ -302,14 +304,14 @@ function renderTools() {
   $("tools").innerHTML = state.tools.map((t, i) => `
     <tr class="${t.on ? "" : "off"}">
       <td><input type="checkbox" id="t-on-${i}" data-i="${i}" data-k="on" ${t.on ? "checked" : ""} aria-label="Include ${esc(t.name)}"></td>
-      <td class="name"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="name" value="${esc(t.name)}" aria-label="Tool name">
-        <input class="txt" type="text" id="t-plan-${i}" data-i="${i}" data-k="plan" value="${esc(t.plan)}" aria-label="Plan" style="margin-top:4px;font-size:12px;color:var(--faint)">${svcOf(t) ? `<span style="display:block;margin-top:4px;font-size:11px;color:var(--faint);line-height:1.4;max-width:340px">${esc(svcOf(t).purpose)}</span>` : ""}</td>
+      <td class="name"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="label" value="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" title="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" aria-label="Tool and plan"></td>
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
       <td><select id="t-cur-${i}" data-i="${i}" data-k="cur" aria-label="Currency"><option ${t.cur==="CAD"?"selected":""}>CAD</option><option ${t.cur==="USD"?"selected":""}>USD</option></select></td>
       <td><select id="t-per-${i}" data-i="${i}" data-k="per" aria-label="Billing period"><option value="month" ${t.per==="month"?"selected":""}>/mo</option><option value="year" ${t.per==="year"?"selected":""}>/yr</option></select></td>
       <td><input class="date" type="date" id="t-renews-${i}" data-i="${i}" data-k="renews" value="${esc(t.renews || "")}" aria-label="Renewal date"></td>
       <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Setup hours"></td>
       <td><button class="btn x" type="button" data-del-tool="${i}" aria-label="Remove ${esc(t.name)}">✕</button></td>
+      <td class="desc">${svcOf(t) ? esc(svcOf(t).purpose) : ""}</td>
     </tr>`).join("");
 }
 function renderWork() {
@@ -404,6 +406,7 @@ document.addEventListener("input", e => {
   if (el.id === "maint") { const match = Object.keys(PLANS).find(k => PLANS[k].price === parseFloat(el.value)); $("mplan").value = match || "custom"; }
   if (el.dataset.i !== undefined) {
     const t = state.tools[+el.dataset.i]; const k = el.dataset.k;
+    if (k === "label") { const [n, ...p] = el.value.split(" · "); t.name = n.trim(); t.plan = p.join(" · ").trim(); el.title = el.value; render(); return; }
     t[k] = el.type === "checkbox" ? el.checked : (k === "cost" || k === "hrs") ? parseFloat(el.value) || 0 : el.value;
     if (k === "on") el.closest("tr").className = el.checked ? "" : "off";
   } else if (el.dataset.w !== undefined) {
