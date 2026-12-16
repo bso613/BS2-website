@@ -131,6 +131,10 @@
   .addexp { display: grid; grid-template-columns: 1fr 1fr 1.3fr auto; gap: 8px; margin-top: 6px; }
   .addexp #eName { grid-column: 1 / -1; }
   @media (max-width: 600px) { .addexp { grid-template-columns: 1fr 1fr; } }
+  .addexp.addpb { grid-template-columns: 1fr 1.3fr auto; }
+  .sbig { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sbig div { display: flex; flex-direction: column; gap: 4px; }
+  .sbig .v { font-size: 22px; font-weight: 700; }
   body.admin .wrap { max-width: 1440px; }
   .addexp input, .addexp select { font: inherit; font-size: 14px; color: var(--text); background: var(--surface-2); border: 1px solid #3a4352; border-radius: 8px; padding: 9px 10px; min-width: 0; width: 100%; color-scheme: dark; }
   .addexp .btn { padding: 9px 14px; font-size: 14px; }
@@ -242,6 +246,7 @@
               <div class="card2"><h3>Next 90 days</h3><div id="upcoming"></div></div>
             </div>
             <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+              <div class="card2"><div class="phead"><h3>Stripe</h3><a class="sub" href="https://dashboard.stripe.com/balance/overview" target="_blank" rel="noopener">open Stripe &rarr;</a></div><div id="stripeBox"><p class="sub">Loading your balance…</p></div></div>
               <div class="card2"><h3>Quotes out for approval</h3><div id="pending"></div></div>
               <div class="card2"><h3>Your expenses</h3><div id="expList"></div>
                 <form class="addexp" id="expForm">
@@ -251,6 +256,20 @@
                   <input id="eDue" type="date" required aria-label="First payment date" title="First payment date (past is fine)">
                   <button class="btn btn-solid" type="submit">Add</button>
                 </form>
+              </div>
+              <div class="card2"><h3>Pay yourself back</h3>
+                <div class="pnums">
+                  <div><span class="sub mono">you covered</span><span class="v" id="rbSpent">$0</span></div>
+                  <div><span class="sub mono">paid back</span><span class="v in" id="rbBack">$0</span></div>
+                  <div><span class="sub mono">still owed to you</span><span class="v out" id="rbOwed">$0</span></div>
+                </div>
+                <div id="rbList"></div>
+                <form class="addexp addpb" id="pbForm">
+                  <input id="pbAmt" placeholder="$ amount" inputmode="decimal" required aria-label="Amount paid back">
+                  <input id="pbDate" type="date" required aria-label="Date paid back">
+                  <button class="btn btn-solid" type="submit">Log payback</button>
+                </form>
+                <p class="sub">Expenses paid so far, minus what you've moved from the business account to yourself. Move the money in your bank app, then log it here.</p>
               </div>
             </div>
           </div>
@@ -391,7 +410,7 @@
   const addMonths = (d, n) => { const x = new Date(d); const day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
   const fmtD = d => d.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
   const escH = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  let SB = null, LEADS = [], EXP = [];
+  let SB = null, LEADS = [], EXP = [], PB = [];
   async function initMoney(sb) {
     if (!sb) return; SB = sb;
     const [l, e] = await Promise.all([sb.from("leads").select("*").in("stage", ["quote", "agreement", "client"]), sb.from("expenses").select("*").order("next_due")]);
@@ -399,7 +418,9 @@
     $("moneyMsg").hidden = !err;
     if (err) $("moneyMsg").textContent = /expenses/.test(err.message) ? "Run the updated setup SQL in Supabase to turn on expenses." : "Couldn't load money: " + err.message;
     LEADS = l.data || []; EXP = e.data || [];
+    const pb = await sb.from("paybacks").select("*").order("paid_on", { ascending: false }); PB = pb.data || [];
     renderMoney();
+    loadStripe(sb);
     const [c, u] = await Promise.all([sb.from("ai_credit").select("amount_usd"), sb.from("ai_usage").select("cost_usd, created_at")]);
     if (c.error || u.error) { $("kAi").textContent = "–"; return; }
     const bought = c.data.reduce((s, x) => s + +x.amount_usd, 0), spent = u.data.reduce((s, x) => s + +x.cost_usd, 0), left = bought - spent;
@@ -515,7 +536,46 @@
       const when = nxt ? "next " + fmtD(nxt) : "paid " + fmtD(st);
       return `<div class="row2"><span class="d mono">${x.every === "once" ? "once" : x.every + "ly"}</span><span>${escH(x.name)} <span class="sub">${when}</span></span><span class="mono out">${cad2(x.amount)}<button class="x" data-del="${x.id}" title="Remove" aria-label="Remove ${escH(x.name)}">×</button></span></div>`;
     }).join("") : '<p class="sub">Add your bills below, like insurance or your domain.</p>';
+
+    // Pay yourself back: every expense paid to date, minus paybacks logged.
+    const spent = -sum(past.filter(i => i.amt < 0), i => i.amt), back = sum(PB, x => +x.amount), owe = Math.max(0, spent - back);
+    $("rbSpent").textContent = cad2(spent); $("rbBack").textContent = cad2(back); $("rbOwed").textContent = cad2(owe);
+    $("rbOwed").className = "v " + (owe > 0 ? "out" : "in");
+    $("rbList").innerHTML = PB.map(x => `<div class="row2"><span class="d mono">${fmtD(day0(x.paid_on + "T00:00"))}</span><span>Paid back to you${x.note ? ` <span class="sub">${escH(x.note)}</span>` : ""}</span><span class="mono in">${cad2(x.amount)}<button class="x" data-pbdel="${x.id}" title="Remove" aria-label="Remove payback">×</button></span></div>`).join("");
   }
+  // Stripe: balance, payout schedule and recent payouts (read-only, from the stripe-balance function).
+  async function loadStripe(sb) {
+    const box = $("stripeBox");
+    const { data, error } = await sb.functions.invoke("stripe-balance", { body: {} });
+    let msg = data?.error;
+    if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = "Couldn't reach Stripe right now."; } }
+    if (msg) { box.innerHTML = `<p class="sub">${escH(msg)}</p>`; return; }
+    const DAYS = { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday" };
+    const s = data.schedule, ord = n => n + (["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th");
+    const sched = !s ? "Couldn't read your payout schedule" + (data.scheduleError ? ": " + data.scheduleError : ".")
+      : s.interval === "manual" ? "Manual: nothing moves until you click Pay out in Stripe."
+      : s.interval === "daily" ? `Automatic, every business day (money lands ${s.delay_days} days after a payment).`
+      : s.interval === "weekly" ? `Automatic, every ${DAYS[s.weekly_anchor] || s.weekly_anchor}.`
+      : s.interval === "monthly" ? `Automatic, on the ${ord(s.monthly_anchor)} of each month.` : s.interval;
+    const ST = { paid: "arrived", in_transit: "on the way", pending: "on the way", failed: "failed", canceled: "canceled" };
+    const pays = (data.payouts || []).map(p => `<div class="row2"><span class="d mono">${fmtD(new Date(p.arrival * 1000))}</span><span>Payout to your bank <span class="sub">${ST[p.status] || p.status}${p.automatic ? "" : " · manual"}</span></span><span class="mono ${p.status === "failed" ? "out" : "in"}">${cad2(p.amount)}</span></div>`).join("");
+    box.innerHTML = `<div class="sbig"><div><span class="sub mono">available</span><span class="v ${data.available < 0 ? "out" : "in"}">${data.available < 0 ? "-" : ""}${cad2(Math.abs(data.available))}</span></div><div><span class="sub mono">still clearing</span><span class="v">${cad2(data.pending)}</span></div></div>
+      <p class="sub" style="font-size:13px">Payouts: ${escH(sched)}</p>${pays || '<p class="sub">No payouts yet.</p>'}`;
+  }
+  $("pbForm").addEventListener("submit", async e => {
+    e.preventDefault(); if (!SB) return;
+    const row = { amount: parseFloat($("pbAmt").value.replace(/[^0-9.]/g, "")) || 0, paid_on: $("pbDate").value };
+    if (!(row.amount > 0)) return;
+    const { data, error } = await SB.from("paybacks").insert(row).select().single();
+    if (error) { $("moneyMsg").hidden = false; $("moneyMsg").textContent = "Couldn't log it: " + error.message; return; }
+    PB.unshift(data); PB.sort((a, b) => b.paid_on.localeCompare(a.paid_on)); $("pbForm").reset(); renderMoney();
+  });
+  $("rbList").addEventListener("click", async e => {
+    const id = e.target.dataset.pbdel; if (!id || !SB) return;
+    if (e.target.dataset.armed !== "1") { e.target.dataset.armed = "1"; e.target.textContent = "remove?"; return; }
+    const { error } = await SB.from("paybacks").delete().eq("id", id);
+    if (!error) { PB = PB.filter(x => String(x.id) !== id); renderMoney(); }
+  });
   $("fy").addEventListener("change", renderMoney);
   $("pending").addEventListener("change", e => { const id = e.target.dataset.pick; if (!id) return; e.target.checked ? PICK.add(id) : PICK.delete(id); renderMoney(); });
   $("expForm").addEventListener("submit", async e => {
