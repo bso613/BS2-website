@@ -160,7 +160,7 @@
             <tbody id="tools"></tbody>
           </table>
         </div>
-        <div class="row"><button class="btn" id="addTool" type="button">+ Add a tool</button></div>
+        <div class="row"><select id="addTool" aria-label="Add a tool" style="max-width:340px"></select></div>
         <p class="flag" id="vercelFlag" hidden>Vercel's free Hobby plan is for personal, non-commercial use only. A business site needs Pro.</p>
       </section>
 
@@ -231,27 +231,36 @@
 <script src="services.js"></script>
 <script>
 const CATALOG = [
-  { id: "domain",     on: true,  name: "Domain name", plan: ".ca, 1 year (estimate)", cost: 20, cur: "CAD", per: "year", hrs: 3 },
-  { id: "cloudflare", on: true,  name: "Cloudflare", plan: "Free (DNS + security)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "github",     on: false, name: "GitHub", plan: "Free (code + simple hosting)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "vercel",     on: true,  name: "Vercel", plan: "Pro (website hosting)", cost: 20, cur: "USD", per: "month", hrs: 3 },
-  { id: "supabase",   on: false, name: "Supabase", plan: "Pro (database + logins)", cost: 25, cur: "USD", per: "month", hrs: 3 },
-  { id: "supabase",   on: false, name: "Supabase", plan: "Free (small projects)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "stripe",     on: true,  name: "Stripe", plan: "Payments, 2.9% + $0.30 per charge", cost: 0, cur: "CAD", per: "month", hrs: 3 },
-  { id: "improvmx",   on: false, name: "ImprovMX", plan: "Free (business email forwarding)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "resend",     on: false, name: "Resend", plan: "Free (up to 3,000 emails/mo)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "calendly",   on: false, name: "Calendly", plan: "Standard (bookings)", cost: 12, cur: "USD", per: "month", hrs: 3 },
-  { id: "tally",      on: false, name: "Tally", plan: "Free (forms)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "anthropic",  on: false, name: "Claude API (Anthropic)", plan: "Pay as you go (AI features, estimate)", cost: 5, cur: "USD", per: "month", hrs: 3 },
-  { id: "wave",       on: false, name: "Wave", plan: "Starter (invoicing)", cost: 0, cur: "CAD", per: "month", hrs: 3 },
+  { id: "domain",     name: "Domain name", plan: ".ca, 1 year (estimate)", cost: 20, cur: "CAD", per: "year", hrs: 1 },
+  { id: "cloudflare", name: "Cloudflare", plan: "Free (DNS, security, hosting)", cost: 0, cur: "USD", per: "month", hrs: 3 },
+  { id: "github",     name: "GitHub", plan: "Free (code + simple hosting)", cost: 0, cur: "USD", per: "month", hrs: 3 },
+  { id: "vercel",     name: "Vercel", plan: "Pro (website hosting)", cost: 20, cur: "USD", per: "month", hrs: 3 },
+  { id: "supabase",   name: "Supabase", plan: "Free (small projects)", cost: 0, cur: "USD", per: "month", hrs: 3 },
+  { id: "supabase",   name: "Supabase", plan: "Pro (database + logins)", cost: 25, cur: "USD", per: "month", hrs: 3 },
+  { id: "stripe",     name: "Stripe", plan: "Payments, 2.9% + $0.30 per charge", cost: 0, cur: "CAD", per: "month", hrs: 3 },
+  { id: "square",     name: "Square", plan: "Appointments Plus (estimate)", cost: 69, cur: "CAD", per: "month", hrs: 3 },
+  { id: "cfemail",    name: "Cloudflare Email Routing", plan: "Free (business email forwarding)", cost: 0, cur: "USD", per: "month", hrs: 1 },
+  { id: "improvmx",   name: "ImprovMX", plan: "Free (business email forwarding)", cost: 0, cur: "USD", per: "month", hrs: 1 },
+  { id: "resend",     name: "Resend", plan: "Free (up to 3,000 emails/mo)", cost: 0, cur: "USD", per: "month", hrs: 3 },
+  { id: "calcom",     name: "Cal.com", plan: "Free (bookings)", cost: 0, cur: "USD", per: "month", hrs: 2 },
+  { id: "calendly",   name: "Calendly", plan: "Standard (bookings)", cost: 12, cur: "USD", per: "month", hrs: 2 },
+  { id: "tally",      name: "Tally", plan: "Free (forms)", cost: 0, cur: "USD", per: "month", hrs: 2 },
+  { id: "jobber",     name: "Jobber", plan: "Plan TBD (estimate)", cost: 200, cur: "CAD", per: "month", hrs: 3 },
+  { id: "retell",     name: "Retell AI", plan: "Pay per minute (phone agent, estimate)", cost: 30, cur: "USD", per: "month", hrs: 3 },
+  { id: "anthropic",  name: "Claude API (Anthropic)", plan: "Pay as you go (AI features, estimate)", cost: 5, cur: "USD", per: "month", hrs: 3 },
+  { id: "gemini",     name: "Gemini API (Google)", plan: "Pay as you go (AI features, estimate)", cost: 5, cur: "USD", per: "month", hrs: 3 },
+  { id: "notion",     name: "Notion", plan: "Plus, per member (estimate)", cost: 12, cur: "USD", per: "month", hrs: 2 },
+  { id: "wave",       name: "Wave", plan: "Starter (invoicing)", cost: 0, cur: "CAD", per: "month", hrs: 3 },
+  { id: "wave",       name: "Wave", plan: "Pro", cost: 25, cur: "CAD", per: "month", hrs: 3 },
 ];
 const SVC = window.BS2_SERVICES || {};
 const svcOf = t => SVC[t.id || (window.BS2_SERVICE_ID ? window.BS2_SERVICE_ID(t.name) : "")] || null;
-// Saved quotes keep their own tool list; add any catalog tools they don't have yet (unticked).
+// The tool list starts with just the domain row; everything else comes from the "Add a tool" menu.
+const domainRow = () => ({ ...CATALOG[0], on: false });
+// Saved quotes keep their ticked tools; unticked leftovers are dropped, and the domain row is always there.
 function withCatalog(tools) {
-  const have = new Set(tools.map(t => (t.id || (window.BS2_SERVICE_ID ? window.BS2_SERVICE_ID(t.name) : t.name)) + "|" + t.plan));
-  const seen = new Set(tools.map(t => t.id || (window.BS2_SERVICE_ID ? window.BS2_SERVICE_ID(t.name) : "")));
-  return tools.concat(CATALOG.filter(c => !seen.has(c.id) && !have.has(c.id + "|" + c.plan)).map(c => ({ ...c, on: false })));
+  const kept = tools.filter(t => t.on || t.id === "domain");
+  return kept.some(t => t.id === "domain") ? kept : [domainRow()].concat(kept);
 }
 const WORK = [
   { name: "Website design and build", hrs: 12 },
@@ -269,7 +278,7 @@ const PLANS = {
 };
 const fieldIds = ["client","project","qnum","valid","rate","mplan","maint","pay","planfee","fx","hst"];
 
-function fresh() { return { tools: CATALOG.map(t => ({...t})), work: WORK.map(w => ({...w})) }; }
+function fresh() { return { tools: [domainRow()], work: WORK.map(w => ({...w})) }; }
 function load() {
   try { const s = JSON.parse(localStorage.getItem("bs2-quote-v2") || "null"); if (s && s.tools) return s; } catch (e) {}
   return null;
@@ -403,7 +412,12 @@ document.addEventListener("click", e => {
   if (t) { state.tools.splice(+t.dataset.delTool, 1); renderTools(); render(); }
   if (w) { state.work.splice(+w.dataset.delWork, 1); renderWork(); render(); }
 });
-$("addTool").onclick = () => { state.tools.push({ on: true, name: "New tool", plan: "Plan", cost: 0, cur: "USD", per: "month", hrs: 3 }); renderTools(); render(); };
+$("addTool").innerHTML = `<option value="">+ Add a tool…</option>` + CATALOG.map((c, i) => `<option value="${i}">${esc(c.name)} · ${esc(c.plan)}</option>`).join("") + `<option value="custom">Other (type it in)</option>`;
+$("addTool").addEventListener("change", e => {
+  const v = e.target.value; if (!v) return;
+  state.tools.push(v === "custom" ? { on: true, name: "New tool", plan: "Plan", cost: 0, cur: "USD", per: "month", hrs: 3 } : { ...CATALOG[+v], on: true });
+  e.target.value = ""; e.stopImmediatePropagation(); renderTools(); render();
+});
 $("addWork").onclick = () => { state.work.push({ name: "New work item", hrs: 3 }); renderWork(); render(); };
 $("reset").onclick = () => {
   if (LEAD) { state = fresh(); fieldIds.forEach(id => { const d = $(id).defaultValue; if (d !== undefined && $(id).tagName === "INPUT") $(id).value = d; }); $("mplan").value = "plus"; $("maint").value = 200; $("pay").value = "upfront"; $("hst").value = "0"; fillFromLead(LEAD, true); renderTools(); renderWork(); render(); return; }
