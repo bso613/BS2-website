@@ -346,6 +346,16 @@ function renderBoard() {
   }).join("");
 }
 
+// Their tools' renewal dates, filled in as each one gets connected (they pay providers directly).
+function renewalsPane(q) {
+  const tools = (q.builder?.tools || []).map((t, i) => ({ ...t, i })).filter(t => t.on);
+  if (!tools.length) return "";
+  return `<div class="pane" style="margin-top:14px"><div class="line total"><span>Their tools · renewal dates</span><span></span></div>
+    ${tools.map(t => `<div class="line" style="align-items:center"><span>${esc(t.name)} <span style="color:var(--faint)">· ${esc(t.plan || "")} · ${money(+t.cost || 0)}${t.cur === "USD" ? " USD" : ""}/${t.per === "year" ? "yr" : "mo"}</span></span>
+      <input type="date" id="renew-${t.i}" data-renew="${t.i}" value="${esc(t.renews || "")}" aria-label="${esc(t.name)} renewal date" style="max-width:170px;color-scheme:dark"></div>`).join("")}
+    <p class="note">Add each date as you connect the tool. Blank means it starts with the project.</p></div>`;
+}
+
 // Client stage: once the first payment is in, one click bills the rest and starts the monthly plan.
 const paidAmt = p => money(((p.once ?? p.cents ?? 0) + (p.monthly || 0)) / 100);
 function finishBtn(l) {
@@ -440,7 +450,8 @@ function pane(l, at) {
           <a class="btn" href="${qb}" style="align-self:flex-start;text-decoration:none">Open in quote builder</a>
           <p class="note">They get an email with a link to view and accept it online. Accepting moves them to agreement here automatically.</p>
         </div>
-      </div>`;
+      </div>
+      ${renewalsPane(q)}`;
   }
   if (tab === "agreement") {
     if (at < 3) return locked("agreement");
@@ -603,6 +614,14 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", async e => {
   if (e.target.id === "txFile" && e.target.files[0]) { const f = e.target.files[0]; if (f.size > 2e6) { toast("That file is too big for a transcript.", true); return; } $("txIn").value = await f.text(); return; }
+  if (e.target.dataset.renew !== undefined) {
+    const l = lead(); if (!l) return;
+    const q = { ...(l.quote || {}) }, b = { ...(q.builder || {}) }, tools = (b.tools || []).slice(), i = +e.target.dataset.renew;
+    if (!tools[i]) return;
+    tools[i] = { ...tools[i], renews: e.target.value || "" }; b.tools = tools; q.builder = b; l.quote = q;
+    await save(l, { quote: q }); toast(tools[i].name + (e.target.value ? " renews " + new Date(e.target.value + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" }) + "." : ": renewal date cleared."));
+    return;
+  }
   if (e.target.dataset.qf === "plan") e.target.dispatchEvent(new Event("input", { bubbles: true }));
   const l = lead(); if (!l) return;
   if (e.target.dataset.ehid) {
