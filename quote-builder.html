@@ -36,7 +36,9 @@
   .logo sup { font-size: 13px; color: var(--accent); }
   .logo span { font-family: var(--mono); font-weight: 400; font-size: 14px; color: var(--accent); margin-left: 10px; }
   .top p { font-size: 13px; color: var(--faint); font-family: var(--mono); }
-  .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .grid > .col:last-child { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  @media (max-width: 900px) { .grid > .col:last-child { position: static; max-height: none; overflow: visible; } }
   @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
   .col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -53,14 +55,22 @@
   th { text-align: left; font-weight: 500; color: var(--faint); font-family: var(--mono); font-size: 11px; padding: 6px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr.off td:not(:first-child) { opacity: .45; }
-  td.desc { font-size: 12px; color: var(--faint); line-height: 1.4; min-width: 220px; max-width: 420px; }
+  td.desc, th.desc { font-size: 12px; color: var(--faint); line-height: 1.4; min-width: 200px; max-width: 420px; }
+  .nm { display: flex; align-items: center; gap: 6px; }
+  td input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  td input[type=number]::-webkit-inner-spin-button, td input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .info { color: var(--faint); cursor: help; font-size: 15px; flex: none; }
+  .info:hover { color: var(--accent); }
+  tr.work .wnote { font-size: 12px; color: var(--faint); font-family: var(--mono); }
+  @media (max-width: 1599px) { td.desc, th.desc { display: none; } }
+  @media (min-width: 1600px) { .info { display: none; } }
   td .date { width: 118px; padding-inline: 5px; font-size: 13px; color-scheme: dark; }
   td.name { min-width: 120px; width: 300px; }
   td.name b { font-weight: 500; display: block; }
   td.name small { color: var(--faint); font-size: 12px; }
-  td .num { width: 64px; }
-  td .hrs { width: 50px; }
-  td select { width: 68px; padding: 7px 2px; }
+  td .num { width: 60px; }
+  td .hrs { width: 46px; }
+  td select { width: 86px; padding: 7px 4px; }
   td input.txt { min-width: 112px; width: 100%; }
   .btn { font: inherit; font-size: 14px; font-weight: 500; border-radius: 8px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--line-2); background: transparent; color: var(--text); }
   .btn:hover { border-color: var(--accent); color: var(--accent); }
@@ -73,7 +83,7 @@
   /* Client quote */
   .quote { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); background: var(--surface); border: 1px solid var(--accent); border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 22px; }
   @media (max-width: 900px) { .quote { position: static; } }
-  .qhead { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .qhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .qhead h3 { font-size: 26px; letter-spacing: -.5px; text-wrap: balance; }
   .qmeta { font-family: var(--mono); font-size: 12px; color: var(--faint); text-align: right; line-height: 1.6; }
   .qsec { display: flex; flex-direction: column; gap: 8px; }
@@ -84,7 +94,7 @@
   .line span:last-child { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .line.total { border-bottom: 0; border-top: 1px solid var(--line-2); padding-top: 10px; font-weight: 700; }
   .line.total span:first-child { color: var(--text); }
-  .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 10px; }
   .big div { background: var(--surface-2); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
   .big small { font-family: var(--mono); font-size: 11px; color: var(--faint); }
   .big strong { font-size: 24px; font-variant-numeric: tabular-nums; }
@@ -120,18 +130,6 @@
     <a id="backPipe" class="btn" href="pipeline.html" hidden style="text-decoration:none">← Back to pipeline</a>
   </div>
 
-  <section class="panel" id="toolsPanel">
-        <h2>// tools (client pays the provider directly, at cost)</h2>
-        <p class="hint">Tick the tools you recommend. Each one adds its setup hours to the one-time labour, at 3 hours by default. Costs are the provider's list price before tax.</p>
-        <div class="tablewrap">
-          <table>
-            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Cur.</th><th>Per</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th title="Setup hours">Hrs</th><th></th><th>What it's for</th></tr></thead>
-            <tbody id="tools"></tbody>
-          </table>
-        </div>
-        <div class="row"><select id="addTool" aria-label="Add a tool" style="max-width:340px"></select></div>
-        <p class="flag" id="vercelFlag" hidden>Vercel's free Hobby plan is for personal, non-commercial use only. A business site needs Pro.</p>
-  </section>
 
   <div class="grid">
     <div class="col">
@@ -167,16 +165,17 @@
       </section>
 
 
-      <section class="panel">
-        <h2>// custom work (one-time)</h2>
-        <p class="hint">Work beyond connecting tools, like site design, a quote builder or data migration.</p>
+      <section class="panel" id="toolsPanel">
+        <h2>// tools + custom work</h2>
+        <p class="hint">Tools are paid by the client to each provider, at cost. Hours (setup and custom work) are billed by BS² at your rate.</p>
         <div class="tablewrap">
           <table>
-            <thead><tr><th>Item</th><th>Hours</th><th></th></tr></thead>
-            <tbody id="work"></tbody>
+            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Billed</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th title="Setup hours">Hrs</th><th></th><th class="desc">What it's for</th></tr></thead>
+            <tbody id="tools"></tbody>
           </table>
         </div>
-        <div class="row"><button class="btn" id="addWork" type="button">+ Add work</button></div>
+        <div class="row"><select id="addTool" aria-label="Add a tool" style="max-width:340px"></select></div>
+        <p class="flag" id="vercelFlag" hidden>Vercel's free Hobby plan is for personal, non-commercial use only. A business site needs Pro.</p>
       </section>
     </div>
 
@@ -304,24 +303,24 @@ function renderTools() {
   $("tools").innerHTML = state.tools.map((t, i) => `
     <tr class="${t.on ? "" : "off"}">
       <td><input type="checkbox" id="t-on-${i}" data-i="${i}" data-k="on" ${t.on ? "checked" : ""} aria-label="Include ${esc(t.name)}"></td>
-      <td class="name"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="label" value="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" title="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" aria-label="Tool and plan"></td>
+      <td class="name"><div class="nm"><input class="txt" type="text" id="t-name-${i}" data-i="${i}" data-k="label" value="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" title="${esc(t.plan ? t.name + " · " + t.plan : t.name)}" aria-label="Tool and plan">${svcOf(t) ? `<span class="info" title="${esc(svcOf(t).purpose)}" aria-label="${esc(svcOf(t).purpose)}">ⓘ</span>` : `<span class="info" style="visibility:hidden" aria-hidden="true">ⓘ</span>`}</div></td>
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
-      <td><select id="t-cur-${i}" data-i="${i}" data-k="cur" aria-label="Currency"><option ${t.cur==="CAD"?"selected":""}>CAD</option><option ${t.cur==="USD"?"selected":""}>USD</option></select></td>
-      <td><select id="t-per-${i}" data-i="${i}" data-k="per" aria-label="Billing period"><option value="month" ${t.per==="month"?"selected":""}>/mo</option><option value="year" ${t.per==="year"?"selected":""}>/yr</option></select></td>
+      <td><select id="t-bill-${i}" data-i="${i}" data-k="bill" aria-label="Currency and billing period">${["CAD|month", "CAD|year", "USD|month", "USD|year"].map(v => { const [c, pr] = v.split("|"); return `<option value="${v}" ${t.cur === c && t.per === pr ? "selected" : ""}>${c}/${pr === "month" ? "mo" : "yr"}</option>`; }).join("")}</select></td>
       <td><input class="date" type="date" id="t-renews-${i}" data-i="${i}" data-k="renews" value="${esc(t.renews || "")}" aria-label="Renewal date"></td>
       <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Setup hours"></td>
       <td><button class="btn x" type="button" data-del-tool="${i}" aria-label="Remove ${esc(t.name)}">✕</button></td>
       <td class="desc">${svcOf(t) ? esc(svcOf(t).purpose) : ""}</td>
-    </tr>`).join("");
-}
-function renderWork() {
-  $("work").innerHTML = state.work.map((w, i) => `
-    <tr>
-      <td><input class="txt" type="text" id="w-name-${i}" data-w="${i}" data-k="name" value="${esc(w.name)}" aria-label="Work item"></td>
+    </tr>`).join("") + state.work.map((w, i) => `
+    <tr class="work">
+      <td></td>
+      <td class="name"><div class="nm"><input class="txt" type="text" id="w-name-${i}" data-w="${i}" data-k="name" value="${esc(w.name)}" aria-label="Custom work item"><span class="info" style="visibility:hidden" aria-hidden="true">ⓘ</span></div></td>
+      <td colspan="3" class="wnote">custom work · one-time</td>
       <td><input class="hrs" type="number" min="0" step="0.5" id="w-hrs-${i}" data-w="${i}" data-k="hrs" value="${w.hrs}" aria-label="Hours"></td>
       <td><button class="btn x" type="button" data-del-work="${i}" aria-label="Remove ${esc(w.name)}">✕</button></td>
+      <td class="desc">Billed at your hourly rate.</td>
     </tr>`).join("");
 }
+function renderWork() { renderTools(); }
 
 function calc() {
   const rate = num("rate"), maint = num("maint"), fx = num("fx") || 1, hst = parseFloat($("hst").value) / 100;
@@ -406,6 +405,7 @@ document.addEventListener("input", e => {
   if (el.id === "maint") { const match = Object.keys(PLANS).find(k => PLANS[k].price === parseFloat(el.value)); $("mplan").value = match || "custom"; }
   if (el.dataset.i !== undefined) {
     const t = state.tools[+el.dataset.i]; const k = el.dataset.k;
+    if (k === "bill") { [t.cur, t.per] = el.value.split("|"); render(); return; }
     if (k === "label") { const [n, ...p] = el.value.split(" · "); t.name = n.trim(); t.plan = p.join(" · ").trim(); el.title = el.value; render(); return; }
     t[k] = el.type === "checkbox" ? el.checked : (k === "cost" || k === "hrs") ? parseFloat(el.value) || 0 : el.value;
     if (k === "on") el.closest("tr").className = el.checked ? "" : "off";
@@ -421,13 +421,13 @@ document.addEventListener("click", e => {
   if (t) { state.tools.splice(+t.dataset.delTool, 1); renderTools(); render(); }
   if (w) { state.work.splice(+w.dataset.delWork, 1); renderWork(); render(); }
 });
-$("addTool").innerHTML = `<option value="">+ Add a tool…</option>` + CATALOG.map((c, i) => `<option value="${i}">${esc(c.name)} · ${esc(c.plan)}</option>`).join("") + `<option value="custom">Other (type it in)</option>`;
+$("addTool").innerHTML = `<option value="">+ Add a tool or custom work…</option><option value="work">Custom work (one-time hours)</option>` + CATALOG.map((c, i) => `<option value="${i}">${esc(c.name)} · ${esc(c.plan)}</option>`).join("") + `<option value="custom">Other (type it in)</option>`;
 $("addTool").addEventListener("change", e => {
   const v = e.target.value; if (!v) return;
+  if (v === "work") { state.work.push({ name: "Custom work", hrs: 3 }); e.target.value = ""; e.stopImmediatePropagation(); renderTools(); render(); $("w-name-" + (state.work.length - 1)).select(); return; }
   state.tools.push(v === "custom" ? { on: true, name: "New tool", plan: "Plan", cost: 0, cur: "USD", per: "month", hrs: 3 } : { ...CATALOG[+v], on: true });
   e.target.value = ""; e.stopImmediatePropagation(); renderTools(); render();
 });
-$("addWork").onclick = () => { state.work.push({ name: "New work item", hrs: 3 }); renderWork(); render(); };
 $("reset").onclick = () => {
   if (LEAD) { state = fresh(); fieldIds.forEach(id => { const d = $(id).defaultValue; if (d !== undefined && $(id).tagName === "INPUT") $(id).value = d; }); $("mplan").value = "plus"; $("maint").value = 200; $("pay").value = "upfront"; $("hst").value = "0"; fillFromLead(LEAD, true); renderTools(); renderWork(); render(); return; }
   state = fresh(); try { localStorage.removeItem("bs2-quote-v2"); } catch (e) {} location.reload();
