@@ -53,15 +53,14 @@
   th { text-align: left; font-weight: 500; color: var(--faint); font-family: var(--mono); font-size: 11px; padding: 6px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr.off td:not(:first-child) { opacity: .45; }
-  .free1 { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--faint); white-space: nowrap; cursor: pointer; }
-  .free1 input { accent-color: #7ee0c3; }
-  td.name { min-width: 150px; }
+  td .date { width: 118px; padding-inline: 5px; font-size: 13px; color-scheme: dark; }
+  td.name { min-width: 120px; }
   td.name b { font-weight: 500; display: block; }
   td.name small { color: var(--faint); font-size: 12px; }
-  td .num { width: 84px; }
-  td .hrs { width: 62px; }
-  td select { width: 90px; padding: 7px 6px; }
-  td input.txt { min-width: 140px; }
+  td .num { width: 64px; }
+  td .hrs { width: 50px; }
+  td select { width: 68px; padding: 7px 2px; }
+  td input.txt { min-width: 112px; width: 100%; }
   .btn { font: inherit; font-size: 14px; font-weight: 500; border-radius: 8px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--line-2); background: transparent; color: var(--text); }
   .btn:hover { border-color: var(--accent); color: var(--accent); }
   .btn.solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
@@ -158,7 +157,7 @@
         <p class="hint">Tick the tools you recommend. Each one adds its setup hours to the one-time labour, at 3 hours by default. Costs are the provider's list price before tax.</p>
         <div class="tablewrap">
           <table>
-            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Cur.</th><th>Per</th><th>Setup hrs</th><th></th></tr></thead>
+            <thead><tr><th></th><th>Tool · plan</th><th>Cost</th><th>Cur.</th><th>Per</th><th title="For tools the client already owns or once you connect them. Leave blank if it starts with the project.">Renews</th><th title="Setup hours">Hrs</th><th></th></tr></thead>
             <tbody id="tools"></tbody>
           </table>
         </div>
@@ -307,9 +306,8 @@ function renderTools() {
         <input class="txt" type="text" id="t-plan-${i}" data-i="${i}" data-k="plan" value="${esc(t.plan)}" aria-label="Plan" style="margin-top:4px;font-size:12px;color:var(--faint)">${svcOf(t) ? `<span style="display:block;margin-top:4px;font-size:11px;color:var(--faint);line-height:1.4;max-width:340px">${esc(svcOf(t).purpose)}</span>` : ""}</td>
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
       <td><select id="t-cur-${i}" data-i="${i}" data-k="cur" aria-label="Currency"><option ${t.cur==="CAD"?"selected":""}>CAD</option><option ${t.cur==="USD"?"selected":""}>USD</option></select></td>
-      <td><select id="t-per-${i}" data-i="${i}" data-k="per" aria-label="Billing period"><option value="month" ${t.per==="month"?"selected":""}>month</option><option value="year" ${t.per==="year"?"selected":""}>year</option></select>
-        <label class="free1" title="The client already paid the current term, e.g. a domain transferred with time left on it. Shows $0 now and the cost at renewal."><input type="checkbox" id="t-free-${i}" data-i="${i}" data-k="free1" ${t.free1 ? "checked" : ""}> Client paid renewal</label>
-        <label class="free1" title="They'll add their credit card to this account (e.g. Google Workspace billing in the Admin console)."><input type="checkbox" id="t-cc-${i}" data-i="${i}" data-k="cc" ${t.cc ? "checked" : ""}> Needs their card</label></td>
+      <td><select id="t-per-${i}" data-i="${i}" data-k="per" aria-label="Billing period"><option value="month" ${t.per==="month"?"selected":""}>/mo</option><option value="year" ${t.per==="year"?"selected":""}>/yr</option></select></td>
+      <td><input class="date" type="date" id="t-renews-${i}" data-i="${i}" data-k="renews" value="${esc(t.renews || "")}" aria-label="Renewal date"></td>
       <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Setup hours"></td>
       <td><button class="btn x" type="button" data-del-tool="${i}" aria-label="Remove ${esc(t.name)}">✕</button></td>
     </tr>`).join("");
@@ -333,7 +331,8 @@ function calc() {
   const setupTax = setup * hst, maintTax = maint * hst;
   const toolCad = t => (+t.cost || 0) * (t.cur === "USD" ? fx : 1);
   const toolsMonthly = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) : toolCad(t) / 12), 0);
-  const toolsYear = on.reduce((a, t) => a + (t.free1 ? 0 : t.per === "month" ? toolCad(t) * 12 : toolCad(t)), 0);
+  const yearOut = new Date(); yearOut.setFullYear(yearOut.getFullYear() + 1);
+  const toolsYear = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) * 12 : t.renews && new Date(t.renews + "T00:00") >= yearOut ? 0 : toolCad(t)), 0);
   const plan = $("pay").value === "plan", completion = $("pay").value === "completion";
   const planFee = (setup + setupTax) * (num("planfee") / 100);
   const planTotal = setup + setupTax + planFee;
@@ -383,11 +382,10 @@ function render() {
   $("qMaint").innerHTML = m;
 
   let t = c.on.length ? c.on.map(x => {
-    const nextYr = new Date(); nextYr.setFullYear(nextYr.getFullYear() + 1);
     const raw = `${money(+x.cost || 0, x.cur)}/${x.per === "month" ? "mo" : "yr"}`;
-    const notes = [x.free1 ? "you paid this term, renews " + nextYr.toLocaleDateString("en-CA", { month: "short", year: "numeric" }) : "", x.cc ? "needs your credit card" : ""].filter(Boolean);
+    const renews = x.renews ? " · renews " + new Date(x.renews + "T00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" }) : "";
     const cad = x.cur === "USD" && +x.cost ? ` <span style="color:var(--faint)">≈ ${money(c.toolCad(x))}</span>` : "";
-    return L(`${esc(x.name)} <span style="color:var(--faint)">· ${esc(x.plan)}</span>${notes.length ? `<span style="display:block;font-size:12px;color:var(--accent)">${notes.join(" · ")}</span>` : ""}`, raw + cad) + (svcOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(svcOf(x).purpose)}</p>` : "");
+    return L(`${esc(x.name)} <span style="color:var(--faint)">· ${esc(x.plan)}${renews}</span>`, raw + cad) + (svcOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(svcOf(x).purpose)}</p>` : "");
   }).join("") : `<p class="empty">No tools ticked.</p>`;
   if (c.on.length) t += L("Tools per month, CAD estimate", money(c.toolsMonthly), "total");
   $("qTools").innerHTML = t;
@@ -487,7 +485,7 @@ function snapshot() {
     valid_until_label: until.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }),
     big: [...document.querySelectorAll(".big > div")].filter(d => !d.hidden).map(d => ({ label: txt(d.querySelector("small")), value: txt(d.querySelector("strong")) })),
     guide: state.tools.filter(t => t.on).map(t => { const v = svcOf(t) || {};
-      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: v.purpose || "", url: v.url || "", signup: v.signup || "", tip: v.tip || "", cc: !!t.cc, paid: !!t.free1 }; }),
+      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: v.purpose || "", url: v.url || "", signup: v.signup || "", tip: v.tip || "", cc: !!t.cc, renews: t.renews || "" }; }),
     sections: [...document.querySelectorAll(".quote .qsec")].map(sec => ({
       title: txt(sec.querySelector("h4")), note: sec.querySelector(".sub") ? txt(sec.querySelector(".sub")) : "",
       lines: [...sec.querySelectorAll(".line")].map(l => { const sp = l.children; return { label: txt(sp[0]), value: sp.length > 1 ? txt(sp[sp.length - 1]) : "", total: l.classList.contains("total") }; }),
