@@ -233,27 +233,29 @@
 <script src="services.js"></script>
 <script>
 const CATALOG = [
-  { id: "domain",     name: "Domain name", plan: ".ca, 1 year (estimate)", cost: 20, cur: "CAD", per: "year", hrs: 1 },
+  { id: "domain",     name: "Domain name", plan: ".ca, 1 year (estimate)", cost: 20, cur: "CAD", per: "year", hrs: 1, cc: true },
   { id: "cloudflare", name: "Cloudflare", plan: "Free (DNS, security, hosting)", cost: 0, cur: "USD", per: "month", hrs: 3 },
   { id: "github",     name: "GitHub", plan: "Free (code + simple hosting)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "vercel",     name: "Vercel", plan: "Pro (website hosting)", cost: 20, cur: "USD", per: "month", hrs: 3 },
+  { id: "vercel",     name: "Vercel", plan: "Pro (website hosting)", cost: 20, cur: "USD", per: "month", hrs: 3, cc: true },
   { id: "supabase",   name: "Supabase", plan: "Free (small projects)", cost: 0, cur: "USD", per: "month", hrs: 3 },
-  { id: "supabase",   name: "Supabase", plan: "Pro (database + logins)", cost: 25, cur: "USD", per: "month", hrs: 3 },
+  { id: "supabase",   name: "Supabase", plan: "Pro (database + logins)", cost: 25, cur: "USD", per: "month", hrs: 3, cc: true },
   { id: "stripe",     name: "Stripe", plan: "Payments, 2.9% + $0.30 per charge", cost: 0, cur: "CAD", per: "month", hrs: 3 },
-  { id: "square",     name: "Square", plan: "Appointments Plus (estimate)", cost: 69, cur: "CAD", per: "month", hrs: 3 },
+  { id: "square",     name: "Square", plan: "Appointments Plus (estimate)", cost: 69, cur: "CAD", per: "month", hrs: 3, cc: true },
+  { id: "workspace",  name: "Google Workspace", plan: "Business Starter, per user (annual)", cost: 9.20, cur: "CAD", per: "month", hrs: 3, cc: true },
+  { id: "workspace",  name: "Google Workspace", plan: "Business Standard, per user (annual)", cost: 18.40, cur: "CAD", per: "month", hrs: 3, cc: true },
   { id: "cfemail",    name: "Cloudflare Email Routing", plan: "Free (business email forwarding)", cost: 0, cur: "USD", per: "month", hrs: 1 },
   { id: "improvmx",   name: "ImprovMX", plan: "Free (business email forwarding)", cost: 0, cur: "USD", per: "month", hrs: 1 },
   { id: "resend",     name: "Resend", plan: "Free (up to 3,000 emails/mo)", cost: 0, cur: "USD", per: "month", hrs: 3 },
   { id: "calcom",     name: "Cal.com", plan: "Free (bookings)", cost: 0, cur: "USD", per: "month", hrs: 2 },
-  { id: "calendly",   name: "Calendly", plan: "Standard (bookings)", cost: 12, cur: "USD", per: "month", hrs: 2 },
+  { id: "calendly",   name: "Calendly", plan: "Standard (bookings)", cost: 12, cur: "USD", per: "month", hrs: 2, cc: true },
   { id: "tally",      name: "Tally", plan: "Free (forms)", cost: 0, cur: "USD", per: "month", hrs: 2 },
-  { id: "jobber",     name: "Jobber", plan: "Plan TBD (estimate)", cost: 200, cur: "CAD", per: "month", hrs: 3 },
-  { id: "retell",     name: "Retell AI", plan: "Pay per minute (phone agent, estimate)", cost: 30, cur: "USD", per: "month", hrs: 3 },
-  { id: "anthropic",  name: "Claude API (Anthropic)", plan: "Pay as you go (AI features, estimate)", cost: 5, cur: "USD", per: "month", hrs: 3 },
-  { id: "gemini",     name: "Gemini API (Google)", plan: "Pay as you go (AI features, estimate)", cost: 5, cur: "USD", per: "month", hrs: 3 },
-  { id: "notion",     name: "Notion", plan: "Plus, per member (estimate)", cost: 12, cur: "USD", per: "month", hrs: 2 },
+  { id: "jobber",     name: "Jobber", plan: "Plan TBD (estimate)", cost: 200, cur: "CAD", per: "month", hrs: 3, cc: true },
+  { id: "retell",     name: "Retell AI", plan: "Pay per minute (phone agent, estimate)", cost: 30, cur: "USD", per: "month", hrs: 3, cc: true },
+  { id: "anthropic",  name: "Claude API (Anthropic)", plan: "Pay as you go (AI features, estimate)", cost: 5, cur: "USD", per: "month", hrs: 3, cc: true },
+  { id: "gemini",     name: "Gemini API (Google)", plan: "Pay as you go (AI features, estimate)", cost: 5, cur: "USD", per: "month", hrs: 3, cc: true },
+  { id: "notion",     name: "Notion", plan: "Plus, per member (estimate)", cost: 12, cur: "USD", per: "month", hrs: 2, cc: true },
   { id: "wave",       name: "Wave", plan: "Starter (invoicing)", cost: 0, cur: "CAD", per: "month", hrs: 3 },
-  { id: "wave",       name: "Wave", plan: "Pro", cost: 25, cur: "CAD", per: "month", hrs: 3 },
+  { id: "wave",       name: "Wave", plan: "Pro", cost: 25, cur: "CAD", per: "month", hrs: 3, cc: true },
 ];
 const SVC = window.BS2_SERVICES || {};
 const svcOf = t => SVC[t.id || (window.BS2_SERVICE_ID ? window.BS2_SERVICE_ID(t.name) : "")] || null;
@@ -306,7 +308,8 @@ function renderTools() {
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
       <td><select id="t-cur-${i}" data-i="${i}" data-k="cur" aria-label="Currency"><option ${t.cur==="CAD"?"selected":""}>CAD</option><option ${t.cur==="USD"?"selected":""}>USD</option></select></td>
       <td><select id="t-per-${i}" data-i="${i}" data-k="per" aria-label="Billing period"><option value="month" ${t.per==="month"?"selected":""}>month</option><option value="year" ${t.per==="year"?"selected":""}>year</option></select>
-        <label class="free1" title="Already paid for this year, e.g. a free domain transfer. Shows $0 today and the cost from next year."><input type="checkbox" id="t-free-${i}" data-i="${i}" data-k="free1" ${t.free1 ? "checked" : ""}> $0 the first year</label></td>
+        <label class="free1" title="The client already paid the current term, e.g. a domain transferred with time left on it. Shows $0 now and the cost at renewal."><input type="checkbox" id="t-free-${i}" data-i="${i}" data-k="free1" ${t.free1 ? "checked" : ""}> Client paid renewal</label>
+        <label class="free1" title="They'll add their credit card to this account (e.g. Google Workspace billing in the Admin console)."><input type="checkbox" id="t-cc-${i}" data-i="${i}" data-k="cc" ${t.cc ? "checked" : ""}> Needs their card</label></td>
       <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Setup hours"></td>
       <td><button class="btn x" type="button" data-del-tool="${i}" aria-label="Remove ${esc(t.name)}">✕</button></td>
     </tr>`).join("");
@@ -381,9 +384,10 @@ function render() {
 
   let t = c.on.length ? c.on.map(x => {
     const nextYr = new Date(); nextYr.setFullYear(nextYr.getFullYear() + 1);
-    const raw = `${money(+x.cost || 0, x.cur)}/${x.per === "month" ? "mo" : "yr"}` + (x.free1 ? ` <span style="color:var(--faint)">· $0 now, from ${nextYr.toLocaleDateString("en-CA", { month: "short", year: "numeric" })}</span>` : "");
+    const raw = `${money(+x.cost || 0, x.cur)}/${x.per === "month" ? "mo" : "yr"}`;
+    const notes = [x.free1 ? "you paid this term, renews " + nextYr.toLocaleDateString("en-CA", { month: "short", year: "numeric" }) : "", x.cc ? "needs your credit card" : ""].filter(Boolean);
     const cad = x.cur === "USD" && +x.cost ? ` <span style="color:var(--faint)">≈ ${money(c.toolCad(x))}</span>` : "";
-    return L(`${esc(x.name)} <span style="color:var(--faint)">· ${esc(x.plan)}</span>`, raw + cad) + (svcOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(svcOf(x).purpose)}</p>` : "");
+    return L(`${esc(x.name)} <span style="color:var(--faint)">· ${esc(x.plan)}</span>${notes.length ? `<span style="display:block;font-size:12px;color:var(--accent)">${notes.join(" · ")}</span>` : ""}`, raw + cad) + (svcOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(svcOf(x).purpose)}</p>` : "");
   }).join("") : `<p class="empty">No tools ticked.</p>`;
   if (c.on.length) t += L("Tools per month, CAD estimate", money(c.toolsMonthly), "total");
   $("qTools").innerHTML = t;
@@ -483,7 +487,7 @@ function snapshot() {
     valid_until_label: until.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }),
     big: [...document.querySelectorAll(".big > div")].filter(d => !d.hidden).map(d => ({ label: txt(d.querySelector("small")), value: txt(d.querySelector("strong")) })),
     guide: state.tools.filter(t => t.on).map(t => { const v = svcOf(t) || {};
-      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: v.purpose || "", url: v.url || "", signup: v.signup || "", tip: v.tip || "" }; }),
+      return { id: t.id || null, name: t.name, plan: t.plan, cost: (+t.cost ? (t.cur === "USD" ? "US$" : "$") + (+t.cost).toFixed(2).replace(/\.00$/, "") + (t.per === "month" ? "/mo" : "/yr") : ""), purpose: v.purpose || "", url: v.url || "", signup: v.signup || "", tip: v.tip || "", cc: !!t.cc, paid: !!t.free1 }; }),
     sections: [...document.querySelectorAll(".quote .qsec")].map(sec => ({
       title: txt(sec.querySelector("h4")), note: sec.querySelector(".sub") ? txt(sec.querySelector(".sub")) : "",
       lines: [...sec.querySelectorAll(".line")].map(l => { const sp = l.children; return { label: txt(sp[0]), value: sp.length > 1 ? txt(sp[sp.length - 1]) : "", total: l.classList.contains("total") }; }),
