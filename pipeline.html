@@ -82,10 +82,6 @@
   .rhead p { color: var(--muted); margin-top: 4px; }
   .rhead .btn { white-space: nowrap; }
   .rhead > div:first-child { flex: 1 1 260px; min-width: 0; }
-  .stepper { display: flex; flex-wrap: wrap; gap: 6px; }
-  .step { font-family: var(--mono); font-size: 12px; padding: 5px 10px; border-radius: 6px; background: var(--surface-2); color: var(--faint); }
-  .step.done { color: var(--accent); }
-  .step.now { background: var(--accent); color: var(--on-accent); }
   .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
   .tab { font: inherit; font-family: var(--mono); font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 12px; cursor: pointer; }
   .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
@@ -357,6 +353,7 @@ function finishBtn(l) {
   if (q.final && q.final.paid_at) return `<span class="chip ok">✓ paid in full</span>`;
   if (q.final) return `<span class="chip">project delivered · waiting on final payment</span>`;
   if (q.deposit && q.deposit.paid_at) return `<button class="btn solid" id="finish" type="button">Project delivered: bill the rest →</button>`;
+  if (q.on_completion && q.accepted_at) return `<button class="btn solid" id="finish" type="button">Project delivered: bill 100% →</button>`;
   return `<span class="chip ok">client</span>`;
 }
 function renderRecord() {
@@ -364,19 +361,18 @@ function renderRecord() {
   if (!l) { rec.hidden = true; return; }
   rec.hidden = false;
   const at = idx(l.stage), next = STAGES[at + 1];
-  const nextLabel = { call: "Log the 30-min call", quote: "Email quote", agreement: "Quote accepted: send agreement", client: "Paid: make client" }[next?.id];
+  const nextLabel = { call: "Log the 30-min call", quote: "Email quote", agreement: "Quote accepted: send agreement", client: l.quote?.on_completion ? "Make client (pays on completion)" : "Paid: make client" }[next?.id];
   rec.innerHTML = `
     <div class="rhead">
       <div><h2>${esc(l.name || l.business || "No name")}</h2><p>${[l.name && l.business ? esc(l.business) : "", l.email ? `<span class="mono">${esc(l.email)}</span>` : "", hrsOf(l) || l.hours_budget ? `<span class="mono" style="color:var(--accent)">⏱ ${fmtH(hrsOf(l))} logged${l.hours_budget ? " of " + fmtH(+l.hours_budget) : ""}</span>` : ""].filter(Boolean).join(" · ")}</p></div>
       <div class="row">
-        ${next ? `<button class="btn solid" id="advance" type="button">${nextLabel} →</button>` : finishBtn(l)}
+        ${!next ? finishBtn(l) : next.id !== "quote" ? `<button class="btn solid" id="advance" type="button">${nextLabel} →</button>` : ""}
         ${at > 0 ? `<button class="btn" id="back" type="button">← Back a stage</button>` : ""}
         <button class="btn" id="lost" type="button">Mark lost</button>
         <button class="btn" id="del" type="button" title="Deletes the lead, its timeline and their portal login. Stripe records stay.">Delete</button>
       </div>
     </div>
     <div id="callPick" hidden class="row"><label class="note" for="callAt">When was or is the call? Nothing is sent to them.</label><input type="datetime-local" id="callAt" style="max-width:240px"><button class="btn solid" id="confirmCall" type="button">Save call</button></div>
-    <div class="stepper">${STAGES.map((s, i) => `<span class="step ${i < at ? "done" : i === at ? "now" : ""}">${i < at ? "✓ " : ""}${s.name}</span>`).join("")}</div>
     <div class="tabs" role="tablist">${TABS.map(t => `<button class="tab" role="tab" type="button" data-tab="${t.id}" aria-selected="${tab === t.id}">${t.name}${t.id === "messages" && hrsOf(l) ? " · " + fmtH(hrsOf(l)) : ""}${at < t.from ? `<span class="lock">· later</span>` : ""}</button>`).join("")}</div>
     <div class="pane" id="pane">${pane(l, at)}</div>`;
 }
@@ -432,7 +428,7 @@ function pane(l, at) {
         <div class="pane">
           ${q.project ? `<div class="line"><span>Project</span><span>${esc(q.project)}</span></div>` : ""}
           <div class="line"><span>Setup</span><span>${money(q.setup)}</span></div>
-          ${q.spread ? `<div class="line"><span>Spread over 12 months (${m.fee}% plan fee)</span><span>${money(m.spread)}/mo</span></div>` : `<div class="line"><span>50% deposit</span><span>${money((+q.setup || 0) / 2)}</span></div>`}
+          ${q.spread ? `<div class="line"><span>Spread over 12 months (${m.fee}% plan fee)</span><span>${money(m.spread)}/mo</span></div>` : q.on_completion ? `<div class="line"><span>100% on completion, no deposit</span><span>${money(+q.setup || 0)}</span></div>` : `<div class="line"><span>50% deposit</span><span>${money((+q.setup || 0) / 2)}</span></div>`}
           <div class="line"><span>${esc(q.plan || "Plus")} maintenance</span><span>${money(m.maint)}/mo</span></div>
           ${q.tools_monthly ? `<div class="line"><span>Their tools, paid to providers</span><span>about ${money(q.tools_monthly)}/mo</span></div>` : ""}
           <div class="line total"><span>${q.spread ? "Monthly, months 1-12" : "Monthly"}</span><span>${money(q.monthly || m.maint + m.spread)}</span></div>
@@ -453,7 +449,7 @@ function pane(l, at) {
       <div class="kv">
         <div>Client</div><div>${esc(l.name)}, ${esc(l.business)}</div>
         <div>Quote</div><div>${esc(q.num || "not set")}</div>
-        <div>Setup payment</div><div>${q.spread ? "Spread over 12 months, 12-month minimum" : "50% deposit, rest on delivery"}</div>
+        <div>Setup payment</div><div>${q.spread ? "Spread over 12 months, 12-month minimum" : q.on_completion ? "Quote Completed (100%): no deposit, all due on completion" : "50% deposit, rest on delivery"}</div>
         <div>Setup</div><div>${money(q.setup)}${q.spread ? ", " + money(qMoney(q).spread) + "/mo for 12 months" : ""}</div>
         <div>Maintenance</div><div>${esc(q.plan || "Plus")} plan, ${money(qMoney(q).maint)}/mo</div>
         <div>Status</div><div>${at >= 4 ? "Signed" + (a.signed_at ? " " + when(a.signed_at) : "") : "Sent for signature"}</div>
@@ -574,13 +570,13 @@ document.addEventListener("click", async e => {
   }
   if (id === "finish") {
     const b = e.target;
-    const q = l.quote || {}, rest = (+q.setup || 0) - Math.round((+q.setup || 0) * 50) / 100;
+    const q = l.quote || {}, rest = q.on_completion ? (+q.setup || 0) : (+q.setup || 0) - Math.round((+q.setup || 0) * 50) / 100;
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = q.spread ? "Click again: email them it's live" : `Click again: email ${money(rest)}${q.monthly ? " + " + money(q.monthly) + "/mo" : ""} to pay`; return; }
     b.disabled = true; b.textContent = "Sending…";
     const { data, error } = await sb.functions.invoke("finish-project", { body: { lead_id: l.id, page: location.href } });
     let msg = data?.error;
     if (error && !msg) { try { msg = (await error.context.json()).error; } catch { msg = "The finish-project function isn't set up yet in Supabase."; } }
-    if (msg) { b.disabled = false; b.dataset.armed = ""; b.textContent = "Project delivered: bill the rest →"; toast(msg, true); return; }
+    if (msg) { b.disabled = false; b.dataset.armed = ""; b.textContent = q.on_completion ? "Project delivered: bill 100% →" : "Project delivered: bill the rest →"; toast(msg, true); return; }
     await load(); render();
     toast(data.owes ? "Emailed " + data.email + " to pay the rest and start their plan." : "Emailed " + data.email + ". Their plan is already running.");
   }
