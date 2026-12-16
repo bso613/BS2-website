@@ -53,6 +53,8 @@
   th { text-align: left; font-weight: 500; color: var(--faint); font-family: var(--mono); font-size: 11px; padding: 6px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr.off td:not(:first-child) { opacity: .45; }
+  .free1 { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--faint); white-space: nowrap; cursor: pointer; }
+  .free1 input { accent-color: #7ee0c3; }
   td.name { min-width: 150px; }
   td.name b { font-weight: 500; display: block; }
   td.name small { color: var(--faint); font-size: 12px; }
@@ -303,7 +305,8 @@ function renderTools() {
         <input class="txt" type="text" id="t-plan-${i}" data-i="${i}" data-k="plan" value="${esc(t.plan)}" aria-label="Plan" style="margin-top:4px;font-size:12px;color:var(--faint)">${svcOf(t) ? `<span style="display:block;margin-top:4px;font-size:11px;color:var(--faint);line-height:1.4;max-width:340px">${esc(svcOf(t).purpose)}</span>` : ""}</td>
       <td><input class="num" type="number" min="0" step="0.01" id="t-cost-${i}" data-i="${i}" data-k="cost" value="${t.cost}" aria-label="Cost"></td>
       <td><select id="t-cur-${i}" data-i="${i}" data-k="cur" aria-label="Currency"><option ${t.cur==="CAD"?"selected":""}>CAD</option><option ${t.cur==="USD"?"selected":""}>USD</option></select></td>
-      <td><select id="t-per-${i}" data-i="${i}" data-k="per" aria-label="Billing period"><option value="month" ${t.per==="month"?"selected":""}>month</option><option value="year" ${t.per==="year"?"selected":""}>year</option></select></td>
+      <td><select id="t-per-${i}" data-i="${i}" data-k="per" aria-label="Billing period"><option value="month" ${t.per==="month"?"selected":""}>month</option><option value="year" ${t.per==="year"?"selected":""}>year</option></select>
+        <label class="free1" title="Already paid for this year, e.g. a free domain transfer. Shows $0 today and the cost from next year."><input type="checkbox" id="t-free-${i}" data-i="${i}" data-k="free1" ${t.free1 ? "checked" : ""}> $0 the first year</label></td>
       <td><input class="hrs" type="number" min="0" step="0.5" id="t-hrs-${i}" data-i="${i}" data-k="hrs" value="${t.hrs}" aria-label="Setup hours"></td>
       <td><button class="btn x" type="button" data-del-tool="${i}" aria-label="Remove ${esc(t.name)}">✕</button></td>
     </tr>`).join("");
@@ -327,7 +330,7 @@ function calc() {
   const setupTax = setup * hst, maintTax = maint * hst;
   const toolCad = t => (+t.cost || 0) * (t.cur === "USD" ? fx : 1);
   const toolsMonthly = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) : toolCad(t) / 12), 0);
-  const toolsYear = on.reduce((a, t) => a + (t.per === "month" ? toolCad(t) * 12 : toolCad(t)), 0);
+  const toolsYear = on.reduce((a, t) => a + (t.free1 ? 0 : t.per === "month" ? toolCad(t) * 12 : toolCad(t)), 0);
   const plan = $("pay").value === "plan", completion = $("pay").value === "completion";
   const planFee = (setup + setupTax) * (num("planfee") / 100);
   const planTotal = setup + setupTax + planFee;
@@ -377,7 +380,8 @@ function render() {
   $("qMaint").innerHTML = m;
 
   let t = c.on.length ? c.on.map(x => {
-    const raw = `${money(+x.cost || 0, x.cur)}/${x.per === "month" ? "mo" : "yr"}`;
+    const nextYr = new Date(); nextYr.setFullYear(nextYr.getFullYear() + 1);
+    const raw = `${money(+x.cost || 0, x.cur)}/${x.per === "month" ? "mo" : "yr"}` + (x.free1 ? ` <span style="color:var(--faint)">· $0 now, from ${nextYr.toLocaleDateString("en-CA", { month: "short", year: "numeric" })}</span>` : "");
     const cad = x.cur === "USD" && +x.cost ? ` <span style="color:var(--faint)">≈ ${money(c.toolCad(x))}</span>` : "";
     return L(`${esc(x.name)} <span style="color:var(--faint)">· ${esc(x.plan)}</span>`, raw + cad) + (svcOf(x) ? `<p class="purp" style="margin:-4px 0 4px;font-size:12px;color:var(--faint);line-height:1.45">${esc(svcOf(x).purpose)}</p>` : "");
   }).join("") : `<p class="empty">No tools ticked.</p>`;
@@ -462,7 +466,7 @@ async function saveLead() {
     num: $("qnum").value, project: $("project").value,
     setup: Math.round((c.setup + c.setupTax) * 100) / 100,
     plan: PLAN_NAME[$("mplan").value] || "Custom", maint: c.maint, spread: c.plan, on_completion: c.completion, planfee: num("planfee"),
-    monthly: Math.round(c.monthlyAll * 100) / 100, monthly_after: Math.round(c.monthlyAfter * 100) / 100,
+    monthly: Math.round((c.maint + c.maintTax + (c.plan ? c.planMonthly : 0)) * 100) / 100, monthly_after: Math.round((c.maint + c.maintTax) * 100) / 100,
     tools_monthly: Math.round(c.toolsMonthly * 100) / 100, first_year: Math.round(c.yearAll),
     builder: { tools: state.tools, work: state.work, fields }, saved_at: new Date().toISOString() };
   const { error } = await SB.from("leads").update({ quote, updated_at: new Date().toISOString() }).eq("id", LEAD.id);
